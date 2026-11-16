@@ -9,12 +9,12 @@ class FarolMapaModel extends ImportavelModel
 {
     protected string $table = 'farol_mapas';
 
-    protected array $colunasImportacao = ['data_entrega', 'numero_mapa', 'veiculo', 'placa', 'carga', 'entregas', 'caixas', 'peso'];
+    protected array $colunasImportacao = ['data_entrega', 'numero_mapa', 'veiculo', 'placa', 'carga', 'entregas', 'caixas', 'peso', 'clientes'];
 
     public function daRevenda(string $revenda): array
     {
         $stmt = $this->db->prepare(
-            'SELECT data_entrega, numero_mapa, veiculo, placa, carga, entregas, caixas, peso
+            'SELECT data_entrega, numero_mapa, veiculo, placa, carga, entregas, caixas, peso, clientes
              FROM farol_mapas WHERE revenda = :revenda ORDER BY id'
         );
         $stmt->execute(['revenda' => $revenda]);

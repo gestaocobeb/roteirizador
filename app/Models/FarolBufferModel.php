@@ -51,6 +51,70 @@ class FarolBufferModel extends ImportavelModel
     }
 
     /**
+     * Clientes de um mapa (códigos da coluna Clientes do 03.11.49.02), na ordem do mapa:
+     * nome, setor e volume (HL) roteirizado do Cora (ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO).
+     * O nome e o setor vêm do Cadastro de clientes (01.20.11) e, na falta, do Cora
+     * (farol_buffer / última importação da Crítica). Cliente sem pedido no Cora vem com volume 0.
+     *
+     * @param int[] $codigos
+     */
+    public function clientesDoMapa(string $revenda, array $codigos): array
+    {
+        if ($codigos === []) {
+            return [];
+        }
+
+        $marcadores = [];
+        $parametros = [
+            'revenda' => $revenda,
+            'revenda_buffer' => $revenda,
+            'revenda_cora' => $revenda,
+            's1' => self::ROTEIRIZADO[0],
+            's2' => self::ROTEIRIZADO[1],
+        ];
+        foreach (array_values($codigos) as $i => $codigo) {
+            $marcadores[] = ':c' . $i;
+            $parametros['c' . $i] = (int) $codigo;
+        }
+
+        // Base: os próprios códigos do mapa, para não perder cliente sem pedido no Cora.
+        // (Prepares nativos: cada marcador só pode aparecer uma vez no SQL.)
+        $base = implode(' UNION ALL ', array_map(fn ($m) => "SELECT CAST({$m} AS UNSIGNED) AS codigo", $marcadores));
+
+        $stmt = $this->db->prepare(
+            "SELECT m.codigo AS cliente_codigo,
+                    COALESCE(NULLIF(c.nome_fantasia, ''), b.nome_fantasia, NULLIF(c.razao_social, '')) AS nome_fantasia,
+                    COALESCE(c.setor_codigo, p.setor_codigo) AS setor_codigo,
+                    CASE WHEN c.setor_codigo IS NOT NULL THEN c.setor_descricao ELSE p.setor_descricao END AS setor_descricao,
+                    COALESCE(b.volume_hl, 0) AS volume_hl,
+                    COALESCE(b.pedidos, 0) AS pedidos
+             FROM ({$base}) m
+             LEFT JOIN clientes c ON c.revenda = :revenda AND c.codigo = m.codigo
+             LEFT JOIN (
+                 SELECT cliente_codigo, MAX(nome_fantasia) AS nome_fantasia, SUM(volume_hl) AS volume_hl, COUNT(*) AS pedidos
+                 FROM farol_buffer
+                 WHERE revenda = :revenda_buffer AND situacao_pedido IN (:s1, :s2)
+                 GROUP BY cliente_codigo
+             ) b ON b.cliente_codigo = m.codigo
+             LEFT JOIN (
+                 SELECT cliente_codigo, MAX(setor_codigo) AS setor_codigo, MAX(setor_descricao) AS setor_descricao
+                 FROM pedidos_cora
+                 WHERE revenda = :revenda_cora
+                 GROUP BY cliente_codigo
+             ) p ON p.cliente_codigo = m.codigo"
+        );
+        $stmt->execute($parametros);
+
+        // Devolve na ordem do mapa.
+        $porCodigo = [];
+        foreach ($stmt->fetchAll() as $linha) {
+            $porCodigo[(int) $linha['cliente_codigo']] = $linha;
+        }
+
+        return array_values(array_filter(array_map(fn ($codigo) => $porCodigo[(int) $codigo] ?? null, $codigos)));
+    }
+
+    /**
      * Volume (HL) roteirizado da revenda (ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO),
      * ou null se o arquivo do Cora ainda não foi importado.
      */

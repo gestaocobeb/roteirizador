@@ -86,6 +86,113 @@ class Farol
         ];
     }
 
+    /**
+     * Coluna "Clientes" do 03.11.49.02 ("0031162/0018536/0043216") => [31162, 18536, 43216],
+     * na ordem do mapa e sem repetidos.
+     *
+     * @return int[]
+     */
+    public static function separarClientes(?string $clientes): array
+    {
+        $codigos = [];
+        foreach (explode('/', (string) $clientes) as $parte) {
+            $parte = preg_replace('/\D/', '', $parte);
+            if ($parte !== '' && (int) $parte > 0) {
+                $codigos[(int) $parte] = true;
+            }
+        }
+
+        return array_keys($codigos);
+    }
+
+    /** @param int[] $codigos */
+    public static function juntarClientes(array $codigos): string
+    {
+        return implode('/', $codigos);
+    }
+
+    /** Número do mapa sem zeros à esquerda e espaços, para comparar ("0399460" = "399460"). */
+    public static function normalizarNumeroMapa(?string $numero): string
+    {
+        return ltrim(preg_replace('/\D/', '', (string) $numero), '0');
+    }
+
+    /** Máximo de mapas juntos numa lista (imagem do WhatsApp). */
+    public const MAX_MAPAS_JUNTOS = 20;
+
+    /**
+     * Números de mapas informados na tela (marcados e/ou digitados "399464, 399465 399466"
+     * ou "399464-399465"): normalizados, sem repetidos, na ordem informada.
+     *
+     * @return string[]
+     */
+    public static function numerosDeMapas(array $entradas): array
+    {
+        $numeros = [];
+        foreach ($entradas as $entrada) {
+            foreach (preg_split('/\D+/', (string) $entrada, -1, PREG_SPLIT_NO_EMPTY) as $parte) {
+                $numero = self::normalizarNumeroMapa($parte);
+                if ($numero !== '') {
+                    $numeros[$numero] = true;
+                }
+            }
+        }
+
+        return array_slice(array_map('strval', array_keys($numeros)), 0, self::MAX_MAPAS_JUNTOS);
+    }
+
+    /**
+     * Procura o mapa pelo número nos grupos de Farol::calcular().
+     *
+     * @return array|null ['mapa' => linha de farol_mapas, 'tipo' => ff|spot|recarga]
+     */
+    public static function localizarMapa(array $grupos, string $numero): ?array
+    {
+        $numero = self::normalizarNumeroMapa($numero);
+        if ($numero === '') {
+            return null;
+        }
+
+        foreach ($grupos as $tipo => $grupo) {
+            foreach ($grupo['mapas'] as $mapa) {
+                if (self::normalizarNumeroMapa($mapa['numero_mapa'] ?? '') === $numero) {
+                    return ['mapa' => $mapa, 'tipo' => $tipo];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Para cada cliente do mapa, os outros mapas do dia em que ele também está
+     * (o volume do Cora é do cliente, não do mapa: nesses casos é o total dele).
+     *
+     * @return array<int, string[]> código do cliente => números dos outros mapas
+     */
+    public static function outrosMapasDosClientes(array $grupos, array $mapa): array
+    {
+        $doMapa = array_flip(self::separarClientes($mapa['clientes'] ?? ''));
+        $numero = self::normalizarNumeroMapa($mapa['numero_mapa'] ?? '');
+        $outros = [];
+
+        foreach ($grupos as $grupo) {
+            foreach ($grupo['mapas'] as $outro) {
+                $numeroOutro = self::normalizarNumeroMapa($outro['numero_mapa'] ?? '');
+                if ($numeroOutro === $numero) {
+                    continue;
+                }
+                foreach (self::separarClientes($outro['clientes'] ?? '') as $codigo) {
+                    if (isset($doMapa[$codigo])) {
+                        $outros[$codigo][] = $numeroOutro;
+                    }
+                }
+            }
+        }
+
+        return $outros;
+    }
+
     /** Ajustes manuais: chave do cálculo => coluna de farol_revendas. */
     public const AJUSTES = [
         'mapas_ff' => 'mapas_ff_ajuste',
@@ -102,6 +209,7 @@ class Farol
     public static function aplicarAjustes(array $farol, ?array $digitados): array
     {
         $farol['calculados'] = [];
+        $farol['justificativa_ajuste'] = null;
         if (!$digitados || $digitados['ajuste_data'] !== $farol['data_entrega']) {
             return $farol;
         }
@@ -111,6 +219,10 @@ class Farol
                 $farol['calculados'][$campo] = $farol[$campo];
                 $farol[$campo] = (int) $digitados[$coluna];
             }
+        }
+
+        if ($farol['calculados']) {
+            $farol['justificativa_ajuste'] = $digitados['ajuste_justificativa'] ?? null;
         }
 
         return $farol;

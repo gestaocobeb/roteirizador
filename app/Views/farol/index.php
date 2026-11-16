@@ -35,6 +35,33 @@ foreach ($farois as $revenda => $f) {
         ], $f['buffer']),
         'total' => $f['clientes_buffer'] . ' cliente(s), ' . array_sum(array_column($f['buffer'], 'pedidos')) . ' pedido(s), ' . fmt_hl($f['volume_buffer']) . ' HL',
     ];
+    // Clientes dos mapas escolhidos (recarga), juntos numa imagem: mesma tabela do buffer, com coluna Mapa.
+    $lista = $f['lista_mapa'];
+    if ($lista && $lista['clientes']) {
+        $numerosLista = array_column($lista['mapas'], 'numero');
+        $soRecarga = array_unique(array_column($lista['mapas'], 'tipo')) === [\App\Helpers\Farol::RECARGA];
+        $imagem['buffers']['mapa-' . $revenda] = [
+            'titulo' => ($soRecarga ? 'Recarga' : 'Mapa')
+                . (count($numerosLista) > 3 ? 's (' . count($numerosLista) . ' mapas)' : ' ' . implode(' + ', $numerosLista))
+                . ' - ' . $revenda . ' ' . Revenda::nome($revenda),
+            'colunas' => [
+                ['Mapa', 0.11, 'left'],
+                ['Cliente', 0.10, 'left'],
+                ['Nome do cliente', 0.37, 'left'],
+                ['Setor', 0.26, 'left'],
+                ['Volume total (HL)', 0.16, 'right'],
+            ],
+            'pedidos' => array_map(fn ($c) => [
+                (string) $c['mapa'],
+                (string) $c['cliente_codigo'],
+                (string) ($c['nome_fantasia'] ?? ''),
+                $fmtSetor($c),
+                fmt_hl($c['volume_hl']),
+            ], $lista['clientes']),
+            'total' => count($numerosLista) . ' mapa(s), ' . $lista['quantidade_clientes'] . ' cliente(s), ' . fmt_hl($lista['volume_hl']) . ' HL',
+            'arquivo' => 'mapas-' . implode('-', $numerosLista) . '-' . strtolower($revenda) . '.png',
+        ];
+    }
     $imagem['revendas'][] = [
         'titulo' => $revenda . ' - ' . Revenda::nome($revenda),
         'linhas' => [
@@ -144,6 +171,11 @@ if (count($farois) > 1) {
                             </tr>
                         </tbody>
                     </table>
+                    <?php if ($f['calculados']): ?>
+                        <div class="alert alert-warning small rounded-0 border-start-0 border-end-0 mb-0 py-2">
+                            <i class="bi bi-pencil-square"></i> <strong>Justificativa do ajuste:</strong> <?= e($f['justificativa_ajuste'] ?? 'não informada') ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <div class="card-footer">
                     <form method="post" action="<?= e(base_url('farol/dados')) ?>" class="row g-2">
@@ -159,6 +191,11 @@ if (count($farois) > 1) {
                                        title="Em branco = quantidade do 03.11.49.02 (<?= e((string) ($f['calculados'][$campo] ?? $f[$campo])) ?>)">
                             </div>
                         <?php endforeach; ?>
+                        <div class="col-12">
+                            <input type="text" maxlength="255" class="form-control form-control-sm" name="ajuste_justificativa"
+                                   placeholder="Justificativa do ajuste (obrigatória se trocar alguma quantidade)" aria-label="Justificativa do ajuste"
+                                   value="<?= e($f['justificativa_ajuste'] ?? '') ?>">
+                        </div>
                         <div class="col-6">
                             <input type="text" maxlength="150" class="form-control form-control-sm" name="observacao_spot" placeholder="Obs. Spot (ex.: 1 VAN)"
                                    value="<?= e($f['digitados']['observacao_spot'] ?? '') ?>">
@@ -239,9 +276,10 @@ if (count($farois) > 1) {
                     <li><strong>Mapas (03.11.49.02):</strong> placa repetida: o 1º mapa da placa (na ordem do arquivo) segue a regra normal e os seguintes (2º, 3º, 4º...) são recarga. Placa começando com REC = recarga; carga "Freteiro" = Spot; os demais = FF.</li>
                     <li><strong>Clientes roteirizados:</strong> soma das entregas de todos os mapas (FF + Spot + recarga). <strong>Peso:</strong> soma do total de peso.</li>
                     <li><strong>Cx/viagem:</strong> total de caixas do tipo ÷ quantidade de mapas do tipo.</li>
-                    <li><strong>Ajuste das quantidades:</strong> Mapas FF, Mapas Spot e Recarga podem ser trocados no rodapé do cartão (em branco = quantidade do 03.11.49.02). O ajuste vale só para a entrega dos mapas importados quando foi salvo e entra na imagem do WhatsApp; Cx/viagem continua pelo arquivo.</li>
+                    <li><strong>Ajuste das quantidades:</strong> Mapas FF, Mapas Spot e Recarga podem ser trocados no rodapé do cartão (em branco = quantidade do 03.11.49.02), com justificativa obrigatória, mostrada no cartão. O ajuste vale só para a entrega dos mapas importados quando foi salvo e entra na imagem do WhatsApp; Cx/viagem continua pelo arquivo.</li>
                     <li><strong>Volumes (Cora, pedidos_roteirizacao):</strong> soma do HectoLitro (coluna W) pela Situação do pedido (coluna K). <strong>Roteirizado:</strong> ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO. <strong>Buffer:</strong> REPROGRAMADO. <strong>Vendido:</strong> as três juntas (CANCELADO não entra).</li>
                     <li><strong>Clientes buffer:</strong> clientes distintos dos pedidos REPROGRAMADO. O setor vem da base de clientes (ou da última importação do Cora da Crítica).</li>
+                    <li><strong>Clientes dos mapas (recarga):</strong> em "Mapas e buffer", marque um ou mais mapas (ou digite os números); saem juntos numa tabela e numa imagem. Os clientes vêm da coluna Clientes do 03.11.49.02 (na ordem do mapa), o nome e o setor da base de clientes, e o volume (HL) do Cora (pedidos roteirizados do cliente; se ele estiver em mais de um mapa, é o total dele).</li>
                     <li>Cada importação substitui os dados da revenda; o histórico fica em Importações.</li>
                 </ul>
             </div>
@@ -259,7 +297,7 @@ if (count($farois) > 1) {
                 <i class="bi bi-chevron-down"></i> <strong>Mapas e buffer &mdash; <?= e($revenda) ?> <?= e(Revenda::nome($revenda)) ?></strong>
             </a>
         </div>
-        <div class="collapse" id="detalhe-<?= e($revenda) ?>">
+        <div class="collapse<?= $f['lista_mapa'] ? ' show' : '' ?>" id="detalhe-<?= e($revenda) ?>">
             <div class="card-body">
                 <div class="row g-3">
                     <?php foreach ($tipos as $tipo => $rotulo): ?>
@@ -330,6 +368,94 @@ if (count($farois) > 1) {
                     </div>
                 <?php else: ?>
                     <p class="text-muted small mb-0">Nenhum pedido reprogramado.</p>
+                <?php endif; ?>
+
+                <?php
+                $lista = $f['lista_mapa'];
+                $mapasRecarga = array_filter(array_column($f['grupos'][\App\Helpers\Farol::RECARGA]['mapas'], 'numero_mapa'));
+                ?>
+                <?php
+                $marcados = array_flip($lista['numeros'] ?? []);
+                $digitados = array_values(array_diff($lista['numeros'] ?? [], array_map(fn ($n) => \App\Helpers\Farol::normalizarNumeroMapa($n), $mapasRecarga)));
+                ?>
+                <hr class="my-4" id="mapa-<?= e($revenda) ?>">
+                <h2 class="h6 mb-0">Clientes dos mapas (recarga)</h2>
+                <p class="small text-muted mb-2">Marque um ou mais mapas: os clientes saem juntos numa tabela e numa imagem só. Clientes pela coluna Clientes do 03.11.49.02; volume (HL) do Cora (roteirizado).</p>
+                <form method="get" action="<?= e(base_url('farol')) ?>#mapa-<?= e($revenda) ?>" class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                    <input type="hidden" name="revenda" value="<?= e($revenda) ?>">
+                    <?php if ($mapasRecarga): ?>
+                        <span class="small text-muted">Recargas de hoje:</span>
+                        <?php foreach ($mapasRecarga as $i => $numeroRecarga): ?>
+                            <?php $numeroRecarga = \App\Helpers\Farol::normalizarNumeroMapa($numeroRecarga); ?>
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" name="mapas[]" value="<?= e($numeroRecarga) ?>"
+                                       id="recarga-<?= e($revenda . '-' . $i) ?>" <?= isset($marcados[$numeroRecarga]) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="recarga-<?= e($revenda . '-' . $i) ?>"><?= e($numeroRecarga) ?></label>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    <input type="text" inputmode="numeric" maxlength="200" class="form-control form-control-sm" name="outros"
+                           placeholder="Outros mapas (ex.: 399470, 399471)" aria-label="Outros números de mapa"
+                           value="<?= e(implode(', ', $digitados)) ?>" style="width: 16rem">
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Buscar</button>
+                </form>
+
+                <?php if ($lista): ?>
+                    <?php if ($lista['nao_encontrados']): ?>
+                        <div class="alert alert-warning small py-2 mb-2">Não encontrado(s) no 03.11.49.02 importado de <?= e($revenda) ?>: <?= e(implode(', ', $lista['nao_encontrados'])) ?>.</div>
+                    <?php endif; ?>
+                    <?php if ($lista['sem_clientes']): ?>
+                        <div class="alert alert-warning small py-2 mb-2">Sem a lista de clientes: <?= e(implode(', ', $lista['sem_clientes'])) ?>. Importe de novo o 03.11.49.02 (com a coluna "Clientes").</div>
+                    <?php endif; ?>
+                    <?php if ($lista['clientes']): ?>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span>
+                                <?php foreach ($lista['mapas'] as $m): ?>
+                                    <span class="me-2 text-nowrap">
+                                        <strong><?= e($m['numero']) ?></strong> <?= e($m['placa']) ?>
+                                        <span class="badge text-bg-<?= $m['tipo'] === \App\Helpers\Farol::RECARGA ? 'warning' : 'secondary' ?>"><?= e(\App\Helpers\Farol::TIPOS[$m['tipo']]) ?></span>
+                                    </span>
+                                <?php endforeach; ?>
+                                &middot; <?= e((string) $lista['quantidade_clientes']) ?> cliente(s), <?= e(fmt_hl($lista['volume_hl'])) ?> HL
+                            </span>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-success" data-imagem-buffer="mapa-<?= e($revenda) ?>">
+                                    <i class="bi bi-whatsapp"></i> Baixar imagem
+                                </button>
+                                <a class="btn btn-sm btn-outline-success" href="<?= e(base_url('farol/mapa/' . $revenda . '/' . implode('-', array_column($lista['mapas'], 'numero')))) ?>">
+                                    <i class="bi bi-file-earmark-excel"></i> Baixar em Excel
+                                </a>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped mb-0">
+                                <thead>
+                                    <tr><th>Mapa</th><th>Cliente</th><th>Nome do cliente</th><th>Setor</th><th class="text-end">Volume total (HL)</th></tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($lista['clientes'] as $cliente): ?>
+                                        <tr>
+                                            <td><?= e($cliente['mapa']) ?></td>
+                                            <td><?= e((string) $cliente['cliente_codigo']) ?></td>
+                                            <td>
+                                                <?= e($cliente['nome_fantasia'] ?? '') ?>
+                                                <?php if ($cliente['outros_mapas']): ?>
+                                                    <div class="small text-warning-emphasis">Também no(s) mapa(s) <?= e(implode(', ', $cliente['outros_mapas'])) ?>: volume é o total do cliente.</div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= e($fmtSetor($cliente)) ?></td>
+                                            <td class="text-end">
+                                                <?= (int) $cliente['pedidos'] === 0 ? '<span class="text-muted" title="Sem pedido roteirizado no Cora importado">—</span>' : e(fmt_hl($cliente['volume_hl'])) ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="fw-semibold"><td colspan="4">Total</td><td class="text-end"><?= e(fmt_hl($lista['volume_hl'])) ?></td></tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>

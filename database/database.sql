@@ -289,8 +289,12 @@ CREATE TABLE IF NOT EXISTS farol_mapas (
     entregas INT UNSIGNED NOT NULL DEFAULT 0,
     caixas DECIMAL(12,2) NOT NULL DEFAULT 0,
     peso DECIMAL(12,2) NOT NULL DEFAULT 0,
+    clientes TEXT NULL COMMENT 'Coluna Clientes do 03.11.49.02: códigos separados por /, na ordem do mapa',
     INDEX idx_farol_mapas_revenda (revenda)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Clientes de cada mapa, para a lista da recarga no Farol (versão 1.11.0).
+ALTER TABLE farol_mapas ADD COLUMN IF NOT EXISTS clientes TEXT NULL COMMENT 'Coluna Clientes do 03.11.49.02: códigos separados por /, na ordem do mapa' AFTER peso;
 
 -- Pedidos do Cora (pedidos_roteirizacao), volume somado por pedido e situação.
 -- Farol: roteirizado = ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO; buffer = REPROGRAMADO.
@@ -327,6 +331,7 @@ CREATE TABLE IF NOT EXISTS farol_revendas (
     mapas_spot_ajuste SMALLINT UNSIGNED NULL COMMENT 'Mapas Spot informados (NULL = do 03.11.49.02)',
     recargas_ajuste SMALLINT UNSIGNED NULL COMMENT 'Recargas informadas (NULL = do 03.11.49.02)',
     ajuste_data DATE NULL COMMENT 'Entrega dos mapas quando os ajustes foram salvos',
+    ajuste_justificativa VARCHAR(255) NULL COMMENT 'Por que as quantidades foram ajustadas',
     usuarios_id INT UNSIGNED NOT NULL,
     atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_farol_revendas (revenda),
@@ -338,6 +343,7 @@ ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS mapas_ff_ajuste SMALLINT UNS
 ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS mapas_spot_ajuste SMALLINT UNSIGNED NULL COMMENT 'Mapas Spot informados (NULL = do 03.11.49.02)' AFTER mapas_ff_ajuste;
 ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS recargas_ajuste SMALLINT UNSIGNED NULL COMMENT 'Recargas informadas (NULL = do 03.11.49.02)' AFTER mapas_spot_ajuste;
 ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS ajuste_data DATE NULL COMMENT 'Entrega dos mapas quando os ajustes foram salvos' AFTER recargas_ajuste;
+ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS ajuste_justificativa VARCHAR(255) NULL COMMENT 'Por que as quantidades foram ajustadas' AFTER ajuste_data;
 
 -- CTE (substitui a planilha "Ct'e PM"): uma linha por placa, com o 1º mapa da placa
 -- no 03.11.49.02 (enviado pela aba CTE ou pela Tirinha). Valor do 03.03.12 (colado);

@@ -190,6 +190,8 @@ class Importador
                 'entregas' => 'entregas',
                 'caixas' => 'total de caixas',
                 'peso' => 'total peso',
+                // Códigos dos clientes do mapa separados por "/" (opcional: arquivos antigos não têm).
+                'clientes' => 'clientes',
             ],
             'obrigatorios' => ['placa', 'carga', 'entregas', 'caixas', 'peso'],
         ],
@@ -709,6 +711,7 @@ class Importador
                 'entregas' => (int) round(self::numero($b['entregas'] ?? '')),
                 'caixas' => round(self::numero($b['caixas'] ?? ''), 2),
                 'peso' => round(self::numero($b['peso'] ?? ''), 2),
+                'clientes' => Farol::juntarClientes(Farol::separarClientes($b['clientes'] ?? '')) ?: null,
             ];
         }
 
