@@ -47,7 +47,7 @@ foreach ($farois as $revenda => $f) {
             'colunas' => [
                 ['Mapa', 0.11, 'left'],
                 ['Cliente', 0.10, 'left'],
-                ['Nome do cliente', 0.37, 'left'],
+                ['Nome fantasia', 0.37, 'left'],
                 ['Setor', 0.26, 'left'],
                 ['Volume total (HL)', 0.16, 'right'],
             ],
@@ -351,7 +351,7 @@ if (count($farois) > 1) {
                     <div class="table-responsive">
                         <table class="table table-sm table-striped mb-0">
                             <thead>
-                                <tr><th>Cliente</th><th>Nome do cliente</th><th>Setor</th><th>Pedidos</th><th class="text-end">Volume total (HL)</th></tr>
+                                <tr><th>Cliente</th><th>Nome fantasia</th><th>Setor</th><th>Pedidos</th><th class="text-end">Volume total (HL)</th></tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($f['buffer'] as $pedido): ?>
@@ -430,7 +430,7 @@ if (count($farois) > 1) {
                         <div class="table-responsive">
                             <table class="table table-sm table-striped mb-0">
                                 <thead>
-                                    <tr><th>Mapa</th><th>Cliente</th><th>Nome do cliente</th><th>Setor</th><th class="text-end">Volume total (HL)</th></tr>
+                                    <tr><th>Mapa</th><th>Cliente</th><th>Nome fantasia</th><th>Setor</th><th class="text-end">Volume total (HL)</th></tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($lista['clientes'] as $cliente): ?>

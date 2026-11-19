@@ -219,7 +219,7 @@
         // Colunas: [título, largura relativa, alinhamento]. Outras telas (Tirinha) mandam as próprias.
         const colunas = buffer.colunas || [
             ['Cliente', 0.10, 'left'],
-            ['Nome do cliente', 0.36, 'left'],
+            ['Nome fantasia', 0.36, 'left'],
             ['Setor', 0.28, 'left'],
             ['Pedidos', 0.10, 'right'],
             ['Volume total (HL)', 0.16, 'right'],

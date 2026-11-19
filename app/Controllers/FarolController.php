@@ -72,7 +72,7 @@ class FarolController extends BaseController
         $pedidos = (new FarolBufferModel())->reprogramados($revenda);
 
         // Uma linha por cliente: pedidos duplicados juntados e volume total do cliente.
-        $linhas = [['Cliente', 'Nome do cliente', 'Cód. setor', 'Desc. setor', 'Pedidos', 'Volume total (HL)']];
+        $linhas = [['Cliente', 'Nome fantasia', 'Cód. setor', 'Desc. setor', 'Pedidos', 'Volume total (HL)']];
         foreach ($pedidos as $p) {
             $linhas[] = [
                 (string) $p['cliente_codigo'],
@@ -106,7 +106,7 @@ class FarolController extends BaseController
             $this->voltar('farol', 'danger', "Mapa(s) não encontrado(s) no 03.11.49.02 de {$revenda}.");
         }
 
-        $linhas = [['Mapa', 'Placa', 'Cliente', 'Nome do cliente', 'Cód. setor', 'Desc. setor', 'Volume total (HL)', 'Também nos mapas']];
+        $linhas = [['Mapa', 'Placa', 'Cliente', 'Nome fantasia', 'Cód. setor', 'Desc. setor', 'Volume total (HL)', 'Também nos mapas']];
         foreach ($lista['clientes'] as $c) {
             $linhas[] = [
                 $c['mapa'],
