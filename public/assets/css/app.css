@@ -695,3 +695,24 @@ tfoot.table-light th {
         print-color-adjust: exact;
     }
 }
+
+/* Kick off: cabeçalho escuro como na planilha. */
+.kickoff-tabela thead th,
+.kickoff-tabela .kickoff-revenda {
+    background-color: #767171;
+    color: #fff;
+    font-weight: 600;
+    vertical-align: middle;
+}
+
+.kickoff-tabela .kickoff-campo {
+    min-width: 5.5rem;
+}
+
+/* Kick off: capacidade que vem da Frota (só leitura). */
+.kickoff-tabela .kickoff-frota {
+    background-color: var(--cobeb-azul-claro);
+    color: var(--cobeb-azul-profundo);
+    font-weight: 600;
+    cursor: not-allowed;
+}

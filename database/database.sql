@@ -345,6 +345,64 @@ ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS recargas_ajuste SMALLINT UNS
 ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS ajuste_data DATE NULL COMMENT 'Entrega dos mapas quando os ajustes foram salvos' AFTER recargas_ajuste;
 ALTER TABLE farol_revendas ADD COLUMN IF NOT EXISTS ajuste_justificativa VARCHAR(255) NULL COMMENT 'Por que as quantidades foram ajustadas' AFTER ajuste_data;
 
+-- Kick off (substitui a planilha "Kick off"): uma linha por revenda e mês, digitada na tela.
+-- Vol. médio diário, Cap TT, % e TT são calculados na aplicação (NULL = vazio).
+CREATE TABLE IF NOT EXISTS kickoff_revendas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    mes DATE NOT NULL COMMENT 'Mês do Kick off (sempre o dia 1)',
+    dias_entrega TINYINT UNSIGNED NULL COMMENT 'Dias de entrega no mês',
+    volume_mes DECIMAL(12,2) NULL COMMENT 'Volume do mês (GC)',
+    cap_ff SMALLINT UNSIGNED NULL COMMENT 'Capacidade diária FF',
+    cap_van SMALLINT UNSIGNED NULL COMMENT 'Capacidade diária Van / Moto',
+    pct_noturna_recarga DECIMAL(5,2) NULL COMMENT '% do mês sobre Cap FF + Cap Van / Moto x 3 (15 = 15%)',
+    cap_noturna_recarga SMALLINT UNSIGNED NULL COMMENT 'Capacidade diária Noturna + Recarga (com o %, calculada)',
+    viagem_ff SMALLINT UNSIGNED NULL COMMENT '1ª viagem FF',
+    van SMALLINT UNSIGNED NULL,
+    moto SMALLINT UNSIGNED NULL,
+    recarga SMALLINT UNSIGNED NULL,
+    noturna SMALLINT UNSIGNED NULL,
+    caminhoes SMALLINT UNSIGNED NULL COMMENT 'Total de caminhões',
+    usuarios_id INT UNSIGNED NOT NULL,
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_kickoff_revendas (revenda, mes),
+    CONSTRAINT fk_kickoff_revendas_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cap Not + Rec pelo % do mês (Cap FF + Cap Van / Moto x 3).
+ALTER TABLE kickoff_revendas ADD COLUMN IF NOT EXISTS pct_noturna_recarga DECIMAL(5,2) NULL COMMENT '% do mês sobre Cap FF + Cap Van / Moto x 3 (15 = 15%)' AFTER cap_van;
+
+-- Frota do Kick off: cadastro único por revenda (não é por mês). A soma do volume
+-- dos caminhões disponíveis é a Cap FF; a das vans e motos disponíveis, a Cap Van / Moto.
+CREATE TABLE IF NOT EXISTS kickoff_veiculos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    placa VARCHAR(7) NOT NULL COMMENT 'Sem hífen, maiúscula (ABC1234 ou ABC1D23)',
+    tipo ENUM('caminhao', 'van', 'moto') NOT NULL,
+    volume SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Volume que o veículo carrega (mesma unidade da Cap FF)',
+    disponivel TINYINT(1) NOT NULL DEFAULT 1,
+    observacao VARCHAR(100) NULL COMMENT 'Motivo da indisponibilidade',
+    usuarios_id INT UNSIGNED NOT NULL,
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_kickoff_veiculos (revenda, placa),
+    CONSTRAINT fk_kickoff_veiculos_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vol.Mes (GC) do Kick off importado do Excel: linhas por revenda e mês (setor, cliente,
+-- produto...). A soma do volume da revenda no mês é o Vol.Mes; cada importação substitui
+-- as linhas do mês das revendas que estão no arquivo.
+CREATE TABLE IF NOT EXISTS kickoff_volumes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    mes DATE NOT NULL COMMENT 'Mês do Kick off (sempre o dia 1)',
+    descricao VARCHAR(100) NULL COMMENT 'Setor, cliente, produto... (opcional)',
+    volume DECIMAL(12,2) NOT NULL,
+    usuarios_id INT UNSIGNED NOT NULL,
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_kickoff_volumes_revenda_mes (revenda, mes),
+    CONSTRAINT fk_kickoff_volumes_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- CTE (substitui a planilha "Ct'e PM"): uma linha por placa, com o 1º mapa da placa
 -- no 03.11.49.02 (enviado pela aba CTE ou pela Tirinha). Valor do 03.03.12 (colado);
 -- Ct'e, motorista e código são digitados na tela. Cada importação substitui a revenda,

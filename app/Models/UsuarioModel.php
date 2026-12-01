@@ -31,6 +31,8 @@ class UsuarioModel extends Model
         'farol' => ['rotulo' => 'Farol', 'icone' => 'bi-stoplights', 'perfis' => ['admin', 'logistica']],
         'tirinha' => ['rotulo' => 'Tirinha', 'icone' => 'bi-scissors', 'perfis' => ['admin', 'logistica']],
         'cte' => ['rotulo' => 'CTE', 'icone' => 'bi-receipt', 'perfis' => ['admin', 'logistica']],
+        'kick-off' => ['rotulo' => 'Kick off', 'icone' => 'bi-rocket-takeoff', 'perfis' => ['admin', 'logistica']],
+        'vdi-confere' => ['rotulo' => 'VDI Confere', 'icone' => 'bi-ui-checks', 'perfis' => ['admin', 'logistica']],
         'usuarios' => ['rotulo' => 'Usuários', 'icone' => 'bi-people', 'perfis' => ['admin']],
     ];
 

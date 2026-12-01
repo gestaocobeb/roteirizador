@@ -10,11 +10,13 @@ use App\Controllers\CteController;
 use App\Controllers\TirinhaController;
 use App\Controllers\HomeController;
 use App\Controllers\ImportacaoController;
+use App\Controllers\KickOffController;
 use App\Controllers\PrioridadeController;
 use App\Controllers\RevendaController;
 use App\Controllers\SetorController;
 use App\Controllers\TrocaController;
 use App\Controllers\UsuarioController;
+use App\Controllers\VdiConfereController;
 use App\Core\Middleware\AuthMiddleware;
 use App\Core\Middleware\CsrfMiddleware;
 use App\Core\Router;
@@ -98,6 +100,21 @@ $router->post('/cte/salvar', [CteController::class, 'salvar'], $logisticaPost);
 $router->get('/cte/exportar/{revenda}', [CteController::class, 'exportar'], $logistica);
 $router->post('/cte/fretes', [CteController::class, 'salvarFrete'], $logisticaPost);
 $router->post('/cte/fretes/{id}/excluir', [CteController::class, 'excluirFrete'], $logisticaPost);
+
+// Kick off (Logística)
+$router->get('/kick-off', [KickOffController::class, 'index'], $logistica);
+$router->post('/kick-off', [KickOffController::class, 'salvar'], $logisticaPost);
+$router->post('/kick-off/frota', [KickOffController::class, 'salvarFrota'], $logisticaPost);
+$router->post('/kick-off/frota/importar', [KickOffController::class, 'importarFrota'], $logisticaPost);
+$router->get('/kick-off/frota/modelo', [KickOffController::class, 'modeloFrota'], $logistica);
+$router->post('/kick-off/volume/importar', [KickOffController::class, 'importarVolume'], $logisticaPost);
+$router->post('/kick-off/volume/remover', [KickOffController::class, 'removerVolume'], $logisticaPost);
+$router->get('/kick-off/volume/modelo', [KickOffController::class, 'modeloVolume'], $logistica);
+
+// VDI Confere (Logística): compra do cliente bivisita na visita do VDE e na do VDI
+$router->get('/vdi-confere', [VdiConfereController::class, 'index'], $logistica);
+$router->post('/vdi-confere/analisar', [VdiConfereController::class, 'analisar'], $logisticaPost);
+$router->post('/vdi-confere/limpar', [VdiConfereController::class, 'limpar'], $logisticaPost);
 
 // Administração de usuários
 $router->get('/usuarios', [UsuarioController::class, 'index'], $admin);
