@@ -33,6 +33,7 @@ class UsuarioModel extends Model
         'cte' => ['rotulo' => 'CTE', 'icone' => 'bi-receipt', 'perfis' => ['admin', 'logistica']],
         'kick-off' => ['rotulo' => 'Kick off', 'icone' => 'bi-rocket-takeoff', 'perfis' => ['admin', 'logistica']],
         'vdi-confere' => ['rotulo' => 'VDI Confere', 'icone' => 'bi-ui-checks', 'perfis' => ['admin', 'logistica']],
+        'otif' => ['rotulo' => 'OTIF', 'icone' => 'bi-bullseye', 'perfis' => ['admin', 'logistica']],
         'usuarios' => ['rotulo' => 'Usuários', 'icone' => 'bi-people', 'perfis' => ['admin']],
     ];
 

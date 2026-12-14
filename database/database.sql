@@ -926,3 +926,15 @@ CREATE TABLE IF NOT EXISTS criticas_decisoes (
     UNIQUE KEY uk_criticas_decisoes_data_cliente (data_referencia, revenda, cliente_codigo),
     CONSTRAINT fk_criticas_decisoes_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- OTIF: configuração do painel em JSON (chave 'metas' = metas por unidade e régua dos clusters).
+-- Os relatórios (consulta-pedidos*.csv e RMD .xlsx) ficam em storage/otif, não no banco.
+CREATE TABLE IF NOT EXISTS otif_configuracoes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    chave VARCHAR(40) NOT NULL,
+    valor MEDIUMTEXT NOT NULL COMMENT 'JSON no formato do painel (public/assets/js/otif.js)',
+    usuarios_id INT UNSIGNED NOT NULL,
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_otif_configuracoes_chave (chave),
+    CONSTRAINT fk_otif_configuracoes_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

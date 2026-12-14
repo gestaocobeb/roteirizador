@@ -148,6 +148,7 @@ Instalador COBEB já automatiza.
   PerfilMiddleware. Tela nova = registrar a aba em ABAS e usar um middleware de PerfilMiddleware na rota.
 - Regras de cálculo e equivalência com as planilhas: docs/README.md.
 - Middlewares de perfil ficam em app/Middleware (usados após o AuthMiddleware do núcleo).
+- Aba OTIF (antigo projeto APP Otif): o cálculo roda no navegador (public/assets/js/otif.js), em iframe (app/Views/otif); relatórios em storage/otif, metas na tabela otif_configuracoes. Regras na seção OTIF do docs/README.md.
 - Pendência do núcleo: AuthMiddleware redireciona para '/login' sem base_url().
 
 ## Antes de responder

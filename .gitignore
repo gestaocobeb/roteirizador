@@ -8,6 +8,7 @@
 /storage/logs/*
 /storage/cache/*
 /storage/temp/*
+/storage/otif/*
 !/storage/**/.gitkeep
 /public/uploads/*
 !/public/uploads/.htaccess

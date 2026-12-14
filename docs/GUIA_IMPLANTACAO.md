@@ -82,7 +82,7 @@ Os setores da LP e da AB são cadastrados na tela **Setores** após a instalaç�
 
 ## 6. Permissões
 
-Garantir permissão de escrita para o usuário do Apache em `storage/logs`, `storage/cache` e **`storage/temp`** (local onde as planilhas enviadas são processadas e apagadas em seguida).
+Garantir permissão de escrita para o usuário do Apache em `storage/logs`, `storage/cache`, **`storage/temp`** e **`storage/otif`** (relatórios da aba OTIF; os consulta-pedidos somados passam de 600 MB, e arquivos maiores que o `post_max_size` devem ser copiados direto para essa pasta) (local onde as planilhas enviadas são processadas e apagadas em seguida).
 
 ## 7. Primeiro acesso
 

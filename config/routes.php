@@ -11,6 +11,7 @@ use App\Controllers\TirinhaController;
 use App\Controllers\HomeController;
 use App\Controllers\ImportacaoController;
 use App\Controllers\KickOffController;
+use App\Controllers\OtifController;
 use App\Controllers\PrioridadeController;
 use App\Controllers\RevendaController;
 use App\Controllers\SetorController;
@@ -115,6 +116,16 @@ $router->get('/kick-off/volume/modelo', [KickOffController::class, 'modeloVolume
 $router->get('/vdi-confere', [VdiConfereController::class, 'index'], $logistica);
 $router->post('/vdi-confere/analisar', [VdiConfereController::class, 'analisar'], $logisticaPost);
 $router->post('/vdi-confere/limpar', [VdiConfereController::class, 'limpar'], $logisticaPost);
+
+// OTIF (Logística): painel calculado no navegador; relatórios em storage/otif, metas no banco
+$router->get('/otif', [OtifController::class, 'index'], $logistica);
+$router->get('/otif/painel', [OtifController::class, 'painel'], $logistica);
+$router->get('/otif/arquivos', [OtifController::class, 'arquivos'], $logistica);
+$router->get('/otif/arquivo', [OtifController::class, 'arquivo'], $logistica);
+$router->get('/otif/rmd', [OtifController::class, 'rmd'], $logistica);
+$router->get('/otif/metas', [OtifController::class, 'metas'], $logistica);
+$router->post('/otif/metas', [OtifController::class, 'salvarMetas'], $logisticaPost);
+$router->post('/otif/importar', [OtifController::class, 'importar'], $logisticaPost);
 
 // Administração de usuários
 $router->get('/usuarios', [UsuarioController::class, 'index'], $admin);

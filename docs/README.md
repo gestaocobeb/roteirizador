@@ -233,6 +233,26 @@ Aba da Logística que monta a planilha do CT-e, **uma revenda por vez** (PM, LP 
 - **Tabela de fretes:** por revenda, no fim da tela (cadastrar, editar e excluir). A de PM vem da planilha (404 rotas; nas rotas repetidas vale a 1ª, como no PROCV: MARAVILHAS = 1357,88 - 2532 e PARA DE MINAS / IGARATINGA = 1173,20 - 2741). LP e AB começam vazias. Cidades sem frete aparecem em destaque, com botão para cadastrar.
 - Conferido com a planilha de 09/11/2026 (PM): as 20 placas em comum têm frete, valor, pedido, peso e cidade idênticos. A planilha usava o 398896 da RTS1D05 e não tinha as placas SYC8B33, TDO2B97 e TDV7F68: agora as três são ignoradas e entram só os mapas colados em Motoristas (colar o 398896 traz a RTS1D05 como na planilha).
 
+## OTIF (antigo "Painel OTIF", projeto APP Otif)
+
+Aba da Logística (perfis admin e logistica; liberar a aba "OTIF" para cada usuário em **Usuários**). Mede On Time, In Full e OTIF por visita (PDV) e por SKU a partir do **consulta-pedidos** do Promax, com rankings, motivos, impactos, metas por unidade, clusters de clientes (Winner/Grower/Basic/Low Sales) e RMD (Rate My Delivery).
+
+**Como funciona**
+- O cálculo roda no navegador (`public/assets/js/otif.js`, CSS em `public/assets/css/otif.css`, HTML em `app/Views/otif/_corpo.php`). A aba mostra a página `otif/painel` num iframe para o CSS do painel não se misturar com o Bootstrap; "Abrir em tela cheia" abre a mesma página sozinha.
+- Relatórios ficam em **`storage/otif`** (fora do public/): `consulta-pedidos*.csv` (todos são somados; o mesmo pedido em mais de um arquivo vale o da exportação mais recente, pela data/hora no nome `_ddmmaaaa-hhmmss`) e `data*.xlsx` / `rmd*.xlsx` do RMD. Entram pela aba "Importar planilha" do painel (`POST /otif/importar`, limitado pelo `post_max_size`) ou copiando o arquivo direto para `storage/otif` (exports grandes).
+- Metas por unidade e régua dos clusters: JSON na tabela `otif_configuracoes` (chave `metas`). Enquanto não houver metas gravadas, vale `storage/otif/metas-inicial.json` (metas do painel antigo).
+- Revenda: quem vê todas as revendas recebe os arquivos inteiros; usuário da Logística de uma revenda só recebe o CSV filtrado pela 1ª coluna (Cód. unidade venda; PM 772003, LP 1883003, AB 984507), não vê o RMD e não importa (`OtifArquivos::enviar`).
+- Rotas: `/otif`, `/otif/painel`, `/otif/arquivos`, `/otif/arquivo?nome=`, `/otif/rmd`, `GET/POST /otif/metas`, `POST /otif/importar`.
+
+**Regras de cálculo (definidas pela Logística, não mudar sem confirmar)**
+- Base: Tipo pedido = ENTREGA (sem REPOSICAO); Desc. tipo movimento = VENDA ou BONIFICACAO; ignora Cód. setor 12 e acima de 600.
+- Visita = unidade + Cód. cliente + data de Data entrada + Itinerário (mapa); a visita está no prazo/completa só se todos os pedidos estiverem.
+- **On Time**: Idade = 0 (qualquer dia no buffer, inclusive PRESERVADO/REPROGRAMADO, é fora) e Data entrega ≤ Data entrega original. Ignora CANCELADO, FATURADO_NF_CANCELADA e REJEITADO. Só visitas concluídas (ENTREGUE / FATURADO_NF_DEVOLVIDA); em rota = pendente.
+- **On Time SKU**: caso = pedido + Cód. produto (cada SKU vale 1, sem quantidade); prazo do pedido; ignora o pedido inteiro com Situação atend. pedido FALTA, ANULADO, ATENDIDO_PARCIAL ou AGUARDANDO_ALOCACAO.
+- **In Full**: visita completa = todos os pedidos ATENDIDO; SKU completo = Situação atend. item ATENDIDO (FALTA/ANULADO = falta). Contam como falta: cancelados/rejeitados/NF cancelada, FATURADO_NF_DEVOLVIDA e pedidos não entregues com Data entrega anterior à exportação (vencidos).
+- **OTIF** = no prazo e completo, na base do In Full. Unidade "Todas" usa a média simples das metas das unidades.
+- Conferência (nov/2026): On Time visita 94,47%, On Time SKU 93,14%, In Full 90,23%, In Full SKU 96,21%, OTIF 85,42%, OTIF SKU 89,75%. Base set–dez/2026 (12 relatórios, 14/12/2026): On Time 96,40% (61.528/63.827), igual ao painel antigo.
+
 ## Estrutura específica do sistema
 
 - `app/Controllers`: Auth, Home (painel), Importacao, Critica, Prioridade, Consulta, Troca, Setor, Usuario e o `BaseController` (usuário logado, flash, Mesa e data de referência)
