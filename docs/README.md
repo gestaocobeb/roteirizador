@@ -67,9 +67,9 @@ O sistema é separado por revenda em todas as telas: **PM**, **LP** e **AB**.
 
 ### Abas liberadas por usuário
 
-Na tela **Usuários**, o administrador marca quais abas (Crítica GOD, Prioridade, Consulta do dia, Troca, Aprovação troca, Importações, Setores, Bees Loat, Farol, Tirinha, CTE, Usuários) cada usuário acessa. Funciona assim:
+Na tela **Usuários**, o administrador marca quais abas (Crítica GOD, Prioridade, Consulta do dia, Troca, Aprovação troca, Importações, Setores, Bees Loat, Farol, Kick off, VDI Confere, OTIF, Usuários) cada usuário acessa. Funciona assim:
 
-- O perfil é o limite: Importações, Setores, Aprovação troca, Farol, Tirinha e CTE só podem ser liberados para Logística, e Usuários só para Administrador. Abas fora do perfil são descartadas ao salvar.
+- O perfil é o limite: Importações, Setores, Aprovação troca, Farol, Kick off, VDI Confere e OTIF só podem ser liberados para Logística, e Usuários só para Administrador. Abas fora do perfil são descartadas ao salvar.
 - O Administrador tem sempre todas as abas.
 - Uma aba não liberada some do menu e do painel, e qualquer rota dela (GET ou POST) responde 403. O bloqueio é feito pelo `PerfilMiddleware`, que identifica a aba pelo primeiro segmento da URL.
 - A lista de abas fica em `UsuarioModel::ABAS`. Uma tela nova vira aba quando é adicionada a essa lista.
@@ -194,45 +194,6 @@ A aba recebe o **Relatório Bees** (export do BEES em `.csv`, separado por `;`) 
 
 As colunas são localizadas pelo nome do cabeçalho. Se uma delas faltar, a tela avisa qual é. A saída mantém o formato do Relatório Bees: UTF-8, `;`, sem aspas.
 
-## Tirinha (substitui a planilha "TIRINHA PM")
-
-A aba monta uma tirinha por mapa para entregar ao motorista, igual à aba "Plan1" da planilha, e imprime pelo botão **Imprimir** (cada tirinha fica inteira na página, com as colunas alinhadas para recortar). As tirinhas não são gravadas; as regras ficam em `app/Helpers/Tirinha.php`. O 03.11.49.02 enviado também atualiza a aba **CTE** da revenda (tabela `cte_mapas`). Acesso: Logística e Administrador.
-
-| Coluna | Origem |
-|---|---|
-| Mapas, Placas, KM planejado, Tempo | **03.11.49.02** (arquivo .csv.inf do Promax, .csv ou .xlsx, o que ia na aba "Promax"): Nro do Mapa, Placa, KM Prev. e Tempo Prev. (+almoço). Define as tirinhas e a ordem. |
-| Inicial, Final, Emitidas | **03.02.31 colado da tela**: nota inicial, nota final e a 8ª coluna a partir do mapa (o mesmo `PROCV(...;notas;8)` da planilha) |
-| Boleto | **03.02.37**: notas do mapa com "Nr Tit. Bco" preenchido (aba "03.02.37 CTRL+T") |
-| Cartão crédito | **03.02.37** com a coluna "Cond. pagt": notas do mapa com condição **400** (aba "03.02.37 Cond.pgt 400") |
-| Pix | **03.02.37** com a coluna "Cond. pagt": notas do mapa com condição **850** (aba "03.02.37 Cond.pgt 850") |
-
-- **Revenda:** escolhida na tela (PM, LP ou AB; o usuário da Logística restrito a uma revenda só vê a dele). Só os mapas do 03.11.49.02 com a UNB da revenda (PM = 1, LP = 2, AB = 5) viram tirinha; os de outras revendas são ignorados com aviso. O 03.02.31 e o 03.02.37 são cruzados pelo número do mapa, então ficam restritos aos mesmos mapas.
-- **Baixar Excel:** depois de gerar, o botão baixa `tirinha-<revenda>-<data>.xlsx` **no mesmo formato da aba Plan1 da planilha** (`app/Helpers/TirinhaExcel.php`, estilos e tema copiados da planilha em `app/Helpers/Modelos/tirinha-*.xml`): cabeçalho antes de cada mapa, linhas de 47,45, bordas grossas, sem linhas de grade, TEMPO em h:mm e A4 retrato em 61%. As últimas tirinhas geradas ficam só na sessão do usuário (rota `/tirinha/excel`), sem gravar no banco.
-- **Imagem do cartão de crédito (WhatsApp):** depois de gerar, o botão verde baixa (ou compartilha, no celular com HTTPS) um PNG no padrão do Farol só com **mapa e placa** dos mapas que têm nota de Cond. pagt 400, um por linha, na ordem das tirinhas, e o total de mapas. Usa o mesmo desenho de tabela de `public/assets/js/farol.js`.
-- O 03.02.37 aceita vários arquivos de uma vez (o de boleto e o de condição de pagamento). Uma nota que aparece em mais de um arquivo, ou em várias linhas, conta uma vez.
-- Linhas coladas do 03.02.31 que não começam com o número do mapa (cabeçalho, total) são ignoradas. O mapa pode vir com ponto de milhar ("398.891").
-- Tempo aceita "03:15", "03:15:00" ou a fração de dia do Excel.
-- Sem o 03.02.31 ou o 03.02.37 (ou sem a coluna "Cond. pagt"), as colunas correspondentes ficam em branco e a tela avisa.
-- Conferido com o exemplo de 09/11/2026 (31 mapas): boleto 362, cartão 5 e pix 106, iguais à planilha; 28 tirinhas idênticas. Diferenças: nos mapas 398918, 398919 e 398920 a planilha mostra `#N/A` em Inicial/Final/Emitidas (fórmula fora do intervalo "notas"), e o sistema mostra os valores do 03.02.31; no mapa 398918 o tempo foi digitado à mão na planilha (03:00) por cima do Promax (07:26), e o sistema usa sempre o 03.11.49.02.
-
-## CTE (substitui a planilha "Ct'e PM")
-
-Aba da Logística que monta a planilha do CT-e, **uma revenda por vez** (PM, LP e AB nas abas do topo da tela). Os dados ficam gravados (tabelas `cte_mapas` e `cte_fretes`) até a próxima importação da revenda.
-
-| Coluna | Origem |
-|---|---|
-| Mapa e Placa | 03.11.49.02 (arquivo enviado na aba CTE **ou na Tirinha**: o mesmo arquivo da Tirinha já atualiza o CTE da revenda). Todos os mapas do arquivo são guardados (recargas inclusive), mas **na planilha entram só os mapas colados em Motoristas** (mapa, código e nome); os demais ficam de fora até terem motorista. Ordem por mapa (como a macro "Classificar" da planilha). A revenda vem da coluna UNB. As placas TDO2B97, TDV7F68, SYC8B33, TDK1B19, TDK1B21 e OLZ5103 não entram (lista em `Cte::PLACAS_IGNORADAS`) |
-| Preço frete - cód. cidade | Tabela de fretes da revenda (aba "TABELA CUSTOS FRETES"), procurada pelas cidades do mapa, na ordem do relatório (ex.: `NOVA SERRANA / IGARATINGA`) |
-| Valor | 03.03.12 colado da tela (aba "03_03_12"): a linha começa pelo mapa (o ponto de milhar é ignorado: "398.891" = 398891) e o valor é o primeiro número com centavos |
-| Pedido, Peso e Cidade | Entregas, Total peso e Cidades +Entregas (sem as quantidades) do 03.11.49.02 |
-| Motorista e Código | Colados na caixa "Motoristas" (uma linha por mapa: o mapa primeiro e depois o código e o nome, em qualquer ordem; aceita cópia do Excel com TAB) ou digitados na tabela. O 03.11.49.02 só traz o código Promax do motorista, mostrado abaixo do campo. Campo vazio na colagem não apaga o que já estava preenchido |
-| Ct'e | Digitado na tela |
-
-- Reenviar o 03.11.49.02 substitui as placas da revenda, mas mantém o valor e o que foi digitado nos mapas que continuam no arquivo.
-- **Exportar:** "Salvar e exportar Excel" grava o que foi digitado e baixa `cte-<revenda>-<data>.xlsx` **no mesmo formato da aba Cte da planilha** (`app/Helpers/CteExcel.php`): usa os estilos e o tema copiados da planilha (`app/Helpers/Modelos/cte-estilos.xml` e `cte-tema.xml`), data de entrega mesclada em A1:J1, cabeçalho na linha 2, mesmas larguras e alturas (linhas com muitas cidades ficam mais altas), linhas de PARA DE MINAS em verde, A4 retrato em 68% e cabeçalho/rodapé "Cte" e "Página N". O VALOR sai como número (#.##0,00). Gerado em PHP puro (`app/Helpers/XlsxEscritor.php`, extensão zip). A rota `/cte/exportar/{revenda}` baixa sem salvar.
-- **Tabela de fretes:** por revenda, no fim da tela (cadastrar, editar e excluir). A de PM vem da planilha (404 rotas; nas rotas repetidas vale a 1ª, como no PROCV: MARAVILHAS = 1357,88 - 2532 e PARA DE MINAS / IGARATINGA = 1173,20 - 2741). LP e AB começam vazias. Cidades sem frete aparecem em destaque, com botão para cadastrar.
-- Conferido com a planilha de 09/11/2026 (PM): as 20 placas em comum têm frete, valor, pedido, peso e cidade idênticos. A planilha usava o 398896 da RTS1D05 e não tinha as placas SYC8B33, TDO2B97 e TDV7F68: agora as três são ignoradas e entram só os mapas colados em Motoristas (colar o 398896 traz a RTS1D05 como na planilha).
-
 ## OTIF (antigo "Painel OTIF", projeto APP Otif)
 
 Aba da Logística (perfis admin e logistica; liberar a aba "OTIF" para cada usuário em **Usuários**). Mede On Time, In Full e OTIF por visita (PDV) e por SKU a partir do **consulta-pedidos** do Promax, com rankings, motivos, impactos, metas por unidade, clusters de clientes (Winner/Grower/Basic/Low Sales) e RMD (Rate My Delivery).
@@ -240,9 +201,10 @@ Aba da Logística (perfis admin e logistica; liberar a aba "OTIF" para cada usu�
 **Como funciona**
 - O cálculo roda no navegador (`public/assets/js/otif.js`, CSS em `public/assets/css/otif.css`, HTML em `app/Views/otif/_corpo.php`). A aba mostra a página `otif/painel` num iframe para o CSS do painel não se misturar com o Bootstrap; "Abrir em tela cheia" abre a mesma página sozinha.
 - Relatórios ficam em **`storage/otif`** (fora do public/): `consulta-pedidos*.csv` (todos são somados; o mesmo pedido em mais de um arquivo vale o da exportação mais recente, pela data/hora no nome `_ddmmaaaa-hhmmss`) e `data*.xlsx` / `rmd*.xlsx` do RMD. Entram pela aba "Importar planilha" do painel (`POST /otif/importar`, limitado pelo `post_max_size`) ou copiando o arquivo direto para `storage/otif` (exports grandes).
+- Leitura rápida: o painel não baixa os relatórios um a um. `GET /otif/base` (`OtifArquivos::base`) soma todos no servidor com a mesma regra do painel (mais recente primeiro; pedido de relatório mais novo não é lido de novo nos antigos), guarda só as 27 colunas usadas mais o relatório de origem e a data da exportação, e grava em gzip em `storage/cache/otif-base-<versão>-<recorte>.csv.gz` (ex.: 780 MB de CSV viram ~14 MB). A base só é refeita quando um relatório entra, sai ou muda na pasta: a 1ª abertura depois disso leva cerca de 1 minuto; as seguintes saem do cache, e o navegador reaproveita a cópia que já tem (ETag, resposta 304). Usuário de uma revenda recebe uma base só com as unidades dele.
 - Metas por unidade e régua dos clusters: JSON na tabela `otif_configuracoes` (chave `metas`). Enquanto não houver metas gravadas, vale `storage/otif/metas-inicial.json` (metas do painel antigo).
 - Revenda: quem vê todas as revendas recebe os arquivos inteiros; usuário da Logística de uma revenda só recebe o CSV filtrado pela 1ª coluna (Cód. unidade venda; PM 772003, LP 1883003, AB 984507), não vê o RMD e não importa (`OtifArquivos::enviar`).
-- Rotas: `/otif`, `/otif/painel`, `/otif/arquivos`, `/otif/arquivo?nome=`, `/otif/rmd`, `GET/POST /otif/metas`, `POST /otif/importar`.
+- Rotas: `/otif`, `/otif/painel`, `/otif/arquivos`, `/otif/base`, `/otif/arquivo?nome=`, `/otif/rmd`, `GET/POST /otif/metas`, `POST /otif/importar`.
 
 **Regras de cálculo (definidas pela Logística, não mudar sem confirmar)**
 - Base: Tipo pedido = ENTREGA (sem REPOSICAO); Desc. tipo movimento = VENDA ou BONIFICACAO; ignora Cód. setor 12 e acima de 600.

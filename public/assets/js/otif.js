@@ -11,7 +11,7 @@ const aviso = (tipo, html) => { $('msg').innerHTML = html ? `<div class="aviso $
 
 // ---------- tema ----------
 // Endereços do servidor. Servidor local (servidor-local.ps1): padrão abaixo. Dentro do Roteirizador a página define window.OTIF_CFG.
-const CFG = Object.assign({ arquivos: 'api/arquivos', rmd: 'api/rmd', metas: 'api/metas', importar: 'api/importar', arquivo: '', csrf: '' }, window.OTIF_CFG || {});
+const CFG = Object.assign({ arquivos: 'api/arquivos', rmd: 'api/rmd', metas: 'api/metas', importar: 'api/importar', arquivo: '', base: '', csrf: '' }, window.OTIF_CFG || {});
 const urlArquivo = nome => CFG.arquivo ? CFG.arquivo + '?nome=' + encodeURIComponent(nome) : encodeURIComponent(nome);
 const hdrPost = (extra = {}) => Object.assign(CFG.csrf ? { 'X-CSRF-TOKEN': CFG.csrf, 'X-Requested-With': 'fetch' } : {}, extra);
 try { const t = localStorage.getItem('otif-tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -100,6 +100,9 @@ const colsDetVis = c => c === 'noPrazo' ? [['Buffer', v => [...v.buffers].join('
 let ignoradosSku = null;
 let visitas = null, skus = null, ignorados = null, nomeArquivo = '';
 let arquivosBase = []; // [{ nome, txt, ordem, tamanho, usados }] do mais recente para o mais antigo
+// Base compacta do servidor (todos os relatórios já somados, ver OtifArquivos::base); os itens
+// de arquivosBase vindos do servidor ficam sem txt, só com os dados para a lista de relatórios.
+let baseServidor = null;
 
 function indiceCab(txt, nome) {
   const fim = txt.indexOf('\n');
@@ -148,12 +151,15 @@ function processar(arquivos) {
   const ign = { 'REPOSICAO (coluna G)': 0, 'Setor 12 ou acima de 600 (coluna AO)': 0, 'Tipo movimento fora de VENDA/BONIFICACAO (coluna AI)': 0 };
   IGNORAR_SITUACAO.forEach(s => ign[s + ' (coluna H)'] = 0);
   const mapa = new Map();
+  const usadosPorRelatorio = {};   // base do servidor: pedidos que vieram de cada relatório
 
   for (const arq of arquivos) {
   fi++; arq.usados = 0;
-  const dataExport = (arq.ordem || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const dataArquivo = (arq.ordem || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
   const ix = indiceCab(arq.txt, arq.nome);
   g = (r, n) => (ix[n] !== undefined ? (r[ix[n]] || '') : '').trim();
+  const ixRel = ix['Relatório OTIF'], ixExp = ix['Data exportação OTIF'];
+  let dataExport = dataArquivo;
   const linhas = arq.txt.split(/\r?\n/);
   for (let i = 1; i < linhas.length; i++) {
     const l = linhas[i]; if (!l.trim()) continue;
@@ -169,6 +175,10 @@ function processar(arquivos) {
     }
     donos.set(chave, fi); arq.usados++;
     pedidosVistos.set(chave, null);
+    if (ixRel !== undefined) {                 // base do servidor: data da exportação do relatório de origem
+      const rel = r[ixRel] || ''; usadosPorRelatorio[rel] = (usadosPorRelatorio[rel] || 0) + 1;
+      dataExport = r[ixExp] || dataArquivo;
+    }
 
     if (g(r, 'Tipo pedido') !== 'ENTREGA') { if (g(r, 'Tipo pedido') === 'REPOSICAO') ign['REPOSICAO (coluna G)']++; continue; }
     const setor = parseInt(g(r, 'Cód. setor'), 10);
@@ -245,7 +255,7 @@ function processar(arquivos) {
   // OTIF = no prazo e completo
   for (const v of mapa.values()) v.otif = v.noPrazo && v.inFull;
   for (const s of skuMap.values()) s.otif = s.noPrazo && s.inFull;
-  return { visitas: [...mapa.values()], skus: [...skuMap.values()], ignorados: ign, ignSku };
+  return { visitas: [...mapa.values()], skus: [...skuMap.values()], ignorados: ign, ignSku, usadosPorRelatorio };
 }
 
 // ---------- carregar ----------
@@ -261,15 +271,22 @@ async function carregarTudo() {
   const lista = await r.json();
   if (!lista.length) { aviso('', 'Nenhum relatório na pasta ainda. Use a aba <b>Importar planilha</b> ou arraste o CSV aqui.'); mostrarDrop(); return; }
   aviso('', `Lendo ${lista.length} relatório(s)...`);
-  arquivosBase = await Promise.all(lista.map(async a => {
-    const resp = await fetch(urlArquivo(a.nome), { cache: 'no-store' });
-    if (!resp.ok) throw new Error(`não foi possível abrir ${a.nome} (${resp.status})`);
-    return { nome: a.nome, tamanho: a.tamanho, ordem: ordemArquivo(a.nome, a.alterado), txt: decodificar(await resp.arrayBuffer()) };
-  }));
-  ordenarBase(); usarBase();
+  arquivosBase = lista.map(a => ({ nome: a.nome, tamanho: a.tamanho, ordem: ordemArquivo(a.nome, a.alterado), usados: 0 }));
+  ordenarBase();
+  // Uma base só, já somada e compactada no servidor; o navegador reaproveita a cópia
+  // que já tem (ETag) enquanto nenhum relatório entra ou sai da pasta.
+  const resp = await fetch(CFG.base, { cache: 'no-cache' });
+  if (!resp.ok) {
+    let msg = ''; try { msg = (await resp.json()).erro || ''; } catch (e) {}
+    throw new Error(msg || `não foi possível ler os relatórios (${resp.status})`);
+  }
+  baseServidor = { nome: 'base dos relatórios', ordem: arquivosBase[0].ordem, txt: await resp.text() };
+  usarBase();
 }
 function usarBase() {
-  const res = processar(arquivosBase); clCache = null;
+  const locais = arquivosBase.filter(a => a.txt);   // importados só nesta tela (sem servidor)
+  const res = processar(baseServidor ? [...locais, baseServidor] : locais); clCache = null;
+  if (baseServidor) arquivosBase.forEach(a => { if (!a.txt) a.usados = res.usadosPorRelatorio[a.nome] || 0; });
   diaSel = null; $('diaChip').classList.add('hidden'); ignoradosSku = res.ignSku; visitas = res.visitas; skus = res.skus; ignorados = res.ignorados;
   nomeArquivo = descBase();
   aviso('', '');

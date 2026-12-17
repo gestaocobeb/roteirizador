@@ -2,7 +2,7 @@
  * Farol: gera imagens (PNG) para envio no WhatsApp.
  * - Botão #baixarImagemFarol: painel do dia (cards das revendas e resumo).
  * - Botões [data-imagem-buffer="PM"]: tabela do buffer reprogramado da revenda.
- *   A mesma tabela serve a outras telas (ex.: Tirinha, notas no cartão), que
+ *   A mesma tabela serve a outras listas (ex.: clientes dos mapas), que
  *   informam "colunas" e "arquivo" próprios.
  * Desenho em <canvas> com JavaScript puro; os dados vêm formatados do PHP
  * (script#dadosImagemFarol). No celular com HTTPS abre o compartilhamento
@@ -216,7 +216,7 @@
 
         const { canvas, ctx } = await novaImagem(altura, buffer.titulo, dados.data);
 
-        // Colunas: [título, largura relativa, alinhamento]. Outras telas (Tirinha) mandam as próprias.
+        // Colunas: [título, largura relativa, alinhamento]. Outras listas (ex.: mapas) mandam as próprias.
         const colunas = buffer.colunas || [
             ['Cliente', 0.10, 'left'],
             ['Nome fantasia', 0.36, 'left'],

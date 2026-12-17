@@ -29,6 +29,7 @@ class OtifController extends BaseController
     {
         $configuracao = [
             'arquivos' => base_url('otif/arquivos'),
+            'base' => base_url('otif/base'),
             'arquivo' => base_url('otif/arquivo'),
             'rmd' => base_url('otif/rmd'),
             'metas' => base_url('otif/metas'),
@@ -38,6 +39,29 @@ class OtifController extends BaseController
 
         // Página própria: o painel tem HTML e CSS próprios (ver comentário da classe).
         require dirname(__DIR__) . '/Views/otif/painel.php';
+    }
+
+    /**
+     * Todos os consulta-pedidos somados numa base compacta (só as colunas do painel, em gzip),
+     * refeita apenas quando um relatório entra ou sai da pasta. Usuário de uma revenda
+     * recebe só as linhas das unidades dele.
+     */
+    public function base(): void
+    {
+        // A montagem pode levar alguns segundos: não segura a sessão das outras abas.
+        session_write_close();
+
+        try {
+            $caminho = OtifArquivos::base($this->unidadesRestritas());
+        } catch (\RuntimeException $e) {
+            $this->json(['erro' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Logger::error('OTIF: falha ao montar a base dos relatórios: ' . $e->getMessage());
+            $this->json(['erro' => 'Não foi possível ler os relatórios.'], 500);
+        }
+
+        OtifArquivos::enviarBase($caminho);
+        exit;
     }
 
     public function arquivos(): void

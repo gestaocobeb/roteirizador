@@ -15,6 +15,24 @@ class OtifArquivos
     private const PADRAO_PEDIDOS = '/^consulta-pedidos[\w.\-() ]*\.csv$/i';
     private const PADRAO_RMD = '/^(data|rmd)[\w.\-() ]*\.xlsx$/i';
 
+    /** Muda quando o formato da base compacta muda (força refazer o cache). */
+    private const VERSAO_BASE = 1;
+
+    /** Colunas que o painel exige em cada relatório (OBRIG do otif.js). */
+    private const OBRIGATORIAS = ['Cód. unidade venda', 'Data entrega', 'Número pedido', 'Tipo pedido', 'Situação pedido',
+        'Cód. cliente', 'Idade', 'Tipo buffer', 'Data entrada', 'Itinerário', 'Cód. produto'];
+
+    /** Colunas do consulta-pedidos lidas pelo painel; as demais ficam fora da base. */
+    private const COLUNAS_BASE = ['Cód. unidade venda', 'Desc. unidade venda', 'Data entrega', 'Número pedido', 'Tipo pedido',
+        'Situação pedido', 'Situação atend. pedido', 'Situação atend. item', 'Cód. cliente', 'Nome cliente', 'Nome fantasia',
+        'Desc. município', 'Cód. vendedor', 'Nome vendedor', 'Cód. setor', 'Desc. tipo movimento', 'Idade', 'Tipo buffer',
+        'Data entrada', 'Itinerário', 'Cód. produto', 'Desc. produto', 'Valor líquido item', 'Volume hectolitro',
+        'Motivo cancelamento', 'Detalhes do Cancelamento', 'Motivo devol./cancel. NF'];
+
+    /** Colunas acrescentadas na base: relatório de onde veio o pedido e data da exportação dele. */
+    private const COLUNA_RELATORIO = 'Relatório OTIF';
+    private const COLUNA_EXPORTACAO = 'Data exportação OTIF';
+
     public static function pasta(): string
     {
         $pasta = dirname(__DIR__, 2) . '/storage/otif';
@@ -115,6 +133,194 @@ class OtifArquivos
 
         fclose($entrada);
         fclose($saida);
+    }
+
+    /**
+     * Base compacta: todos os consulta-pedidos somados num CSV só, gravado em gzip em
+     * storage/cache e refeito apenas quando a lista de relatórios muda. Evita que o
+     * navegador baixe e leia centenas de MB a cada abertura da aba.
+     * Mesma regra do painel (otif.js): relatórios do mais recente para o mais antigo,
+     * e o pedido que já veio de um relatório mais novo é ignorado nos mais antigos.
+     * Sai só com as colunas usadas pelo painel, mais o relatório de origem e a data
+     * da exportação (usada na regra de "vencido" do In Full).
+     *
+     * @param int[]|null $unidades null = todas as unidades
+     * @return string caminho do .csv.gz
+     * @throws \RuntimeException relatório sem as colunas obrigatórias
+     */
+    public static function base(?array $unidades): string
+    {
+        $relatorios = self::listar('pedidos');
+        foreach ($relatorios as $i => &$r) {
+            $r['ordem'] = self::ordem($r['nome'], $r['alterado']);
+            $r['posicao'] = $i;
+        }
+        unset($r);
+        // Igual ao painel: mais recente primeiro; empate mantém a ordem da listagem.
+        usort($relatorios, fn ($a, $b) => strcmp($b['ordem'], $a['ordem']) ?: $a['posicao'] <=> $b['posicao']);
+
+        // Nome = versão da lista de relatórios + unidades do usuário (uma base por recorte de revenda).
+        $versao = md5(json_encode([self::VERSAO_BASE, $relatorios]));
+        $recorte = $unidades === null ? 'todas' : implode('-', $unidades);
+        $pastaCache = dirname(__DIR__, 2) . '/storage/cache';
+        $destino = "{$pastaCache}/otif-base-{$versao}-{$recorte}.csv.gz";
+
+        if (is_file($destino)) {
+            return $destino;
+        }
+
+        set_time_limit(900);
+        $permitidas = $unidades === null ? null : array_flip(array_map('strval', $unidades));
+        $temporario = "{$destino}." . getmypid() . '.tmp';
+        $saida = gzopen($temporario, 'wb6');
+        gzwrite($saida, self::linhaCsv([...self::COLUNAS_BASE, self::COLUNA_RELATORIO, self::COLUNA_EXPORTACAO]));
+
+        $donos = [];   // pedidos (unidade|número) que já vieram de um relatório mais novo
+        try {
+            foreach ($relatorios as $relatorio) {
+                $deste = self::copiarParaBase($relatorio, $saida, $donos, $permitidas);
+                $donos += $deste;
+            }
+        } catch (\Throwable $e) {
+            gzclose($saida);
+            @unlink($temporario);
+            throw $e;
+        }
+        gzclose($saida);
+
+        // Bases de uma lista de relatórios anterior não servem mais (as de outros recortes ficam).
+        foreach (glob("{$pastaCache}/otif-base-*.csv.gz") ?: [] as $antiga) {
+            if (!str_starts_with(basename($antiga), "otif-base-{$versao}-")) {
+                @unlink($antiga);
+            }
+        }
+        rename($temporario, $destino);
+
+        return $destino;
+    }
+
+    /**
+     * Copia as linhas de um relatório para a base e devolve os pedidos que vieram dele.
+     *
+     * @param array<string, true> $donos
+     * @param array<string, int>|null $permitidas
+     * @return array<string, true>
+     */
+    private static function copiarParaBase(array $relatorio, $saida, array $donos, ?array $permitidas): array
+    {
+        $entrada = fopen(self::pasta() . '/' . $relatorio['nome'], 'rb');
+        $primeira = preg_replace('/^\xEF\xBB\xBF/', '', rtrim((string) fgets($entrada), "\r\n"));
+        if (!mb_check_encoding($primeira, 'UTF-8')) {
+            $primeira = mb_convert_encoding($primeira, 'UTF-8', 'Windows-1252');
+        }
+        $cabecalho = self::campos($primeira);
+
+        $indice = [];
+        foreach ($cabecalho as $i => $nome) {
+            $indice[trim($nome)] ??= $i;
+        }
+        $faltando = array_diff(self::OBRIGATORIAS, array_keys($indice));
+        if ($faltando) {
+            fclose($entrada);
+            throw new \RuntimeException("colunas ausentes em {$relatorio['nome']}: " . implode(', ', $faltando));
+        }
+
+        $colunas = array_map(fn ($nome) => $indice[$nome] ?? null, self::COLUNAS_BASE);
+        $iUnidade = $indice['Cód. unidade venda'];
+        $iNumero = $indice['Número pedido'];
+        $extras = [$relatorio['nome'], substr($relatorio['ordem'], 0, 10)];
+        $deste = [];
+
+        while (($linha = fgets($entrada)) !== false) {
+            $linha = rtrim($linha, "\r\n");
+            if (trim($linha) === '') {
+                continue;
+            }
+            if (!mb_check_encoding($linha, 'UTF-8')) {
+                $linha = mb_convert_encoding($linha, 'UTF-8', 'Windows-1252');
+            }
+
+            $campos = self::campos($linha);
+            $unidade = trim($campos[$iUnidade] ?? '');
+            $numero = trim($campos[$iNumero] ?? '');
+            if ($unidade === '' || $numero === '' || ($permitidas !== null && !isset($permitidas[$unidade]))) {
+                continue;
+            }
+
+            $pedido = $unidade . '|' . $numero;
+            if (isset($donos[$pedido])) {
+                continue;
+            }
+            $deste[$pedido] = true;
+
+            $valores = [];
+            foreach ($colunas as $i) {
+                $valores[] = $i === null ? '' : trim($campos[$i] ?? '');
+            }
+            gzwrite($saida, self::linhaCsv([...$valores, ...$extras]));
+        }
+
+        fclose($entrada);
+
+        return $deste;
+    }
+
+    /**
+     * Envia a base compacta já em gzip (o navegador descompacta sozinho). Com ETag, o
+     * navegador reaproveita a cópia que já tem enquanto os relatórios não mudam.
+     */
+    public static function enviarBase(string $caminho): void
+    {
+        $etag = '"' . basename($caminho, '.csv.gz') . '"';
+        header('Cache-Control: private, no-cache');
+        header('ETag: ' . $etag);
+
+        if (trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {
+            http_response_code(304);
+            return;
+        }
+
+        ini_set('zlib.output_compression', '0');
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Vary: Accept-Encoding');
+
+        if (str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip')) {
+            header('Content-Encoding: gzip');
+            header('Content-Length: ' . filesize($caminho));
+            readfile($caminho);
+            return;
+        }
+
+        readgzfile($caminho);
+    }
+
+    /** Data/hora da exportação, igual a ordemArquivo() do otif.js (nome ..._ddmmaaaa-hhmmss.csv ou data do arquivo). */
+    private static function ordem(string $nome, string $alterado): string
+    {
+        if (preg_match('/_(\d{2})(\d{2})(\d{4})-(\d{6})\d*\.csv$/i', $nome, $m)) {
+            return "{$m[3]}-{$m[2]}-{$m[1]} " . substr($m[4], 0, 2) . ':' . substr($m[4], 2, 2) . ':' . substr($m[4], 4, 2);
+        }
+
+        return str_replace('T', ' ', $alterado);
+    }
+
+    /** Campos de uma linha do CSV do Promax (";" e aspas), como o splitLinha() do otif.js. */
+    private static function campos(string $linha): array
+    {
+        return str_contains($linha, '"') ? str_getcsv($linha, ';', '"', '') : explode(';', $linha);
+    }
+
+    /** Linha do CSV da base: aspas só quando o valor tem ";" ou aspas. */
+    private static function linhaCsv(array $valores): string
+    {
+        foreach ($valores as &$valor) {
+            if (strpbrk($valor, ';"') !== false) {
+                $valor = '"' . str_replace('"', '""', $valor) . '"';
+            }
+        }
+        unset($valor);
+
+        return implode(';', $valores) . "\n";
     }
 
     /**

@@ -6,8 +6,6 @@ use App\Controllers\BeesLoatController;
 use App\Controllers\ConsultaController;
 use App\Controllers\CriticaController;
 use App\Controllers\FarolController;
-use App\Controllers\CteController;
-use App\Controllers\TirinhaController;
 use App\Controllers\HomeController;
 use App\Controllers\ImportacaoController;
 use App\Controllers\KickOffController;
@@ -89,19 +87,6 @@ $router->post('/farol/dados', [FarolController::class, 'salvar'], $logisticaPost
 $router->get('/farol/buffer/{revenda}', [FarolController::class, 'exportarBuffer'], $logistica);
 $router->get('/farol/mapa/{revenda}/{mapas}', [FarolController::class, 'exportarMapa'], $logistica);
 
-// Tirinha: tirinhas de mapa para impressão (Logística; nada é gravado)
-$router->get('/tirinha', [TirinhaController::class, 'index'], $logistica);
-$router->post('/tirinha/gerar', [TirinhaController::class, 'gerar'], $logisticaPost);
-$router->get('/tirinha/excel', [TirinhaController::class, 'exportar'], $logistica);
-
-// CTE: planilha do CT-e por revenda (Logística); o 03.11.49.02 da Tirinha também alimenta
-$router->get('/cte', [CteController::class, 'index'], $logistica);
-$router->post('/cte/importar', [CteController::class, 'importar'], $logisticaPost);
-$router->post('/cte/salvar', [CteController::class, 'salvar'], $logisticaPost);
-$router->get('/cte/exportar/{revenda}', [CteController::class, 'exportar'], $logistica);
-$router->post('/cte/fretes', [CteController::class, 'salvarFrete'], $logisticaPost);
-$router->post('/cte/fretes/{id}/excluir', [CteController::class, 'excluirFrete'], $logisticaPost);
-
 // Kick off (Logística)
 $router->get('/kick-off', [KickOffController::class, 'index'], $logistica);
 $router->post('/kick-off', [KickOffController::class, 'salvar'], $logisticaPost);
@@ -121,6 +106,7 @@ $router->post('/vdi-confere/limpar', [VdiConfereController::class, 'limpar'], $l
 $router->get('/otif', [OtifController::class, 'index'], $logistica);
 $router->get('/otif/painel', [OtifController::class, 'painel'], $logistica);
 $router->get('/otif/arquivos', [OtifController::class, 'arquivos'], $logistica);
+$router->get('/otif/base', [OtifController::class, 'base'], $logistica);
 $router->get('/otif/arquivo', [OtifController::class, 'arquivo'], $logistica);
 $router->get('/otif/rmd', [OtifController::class, 'rmd'], $logistica);
 $router->get('/otif/metas', [OtifController::class, 'metas'], $logistica);
