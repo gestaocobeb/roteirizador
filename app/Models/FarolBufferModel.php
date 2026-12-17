@@ -21,7 +21,8 @@ class FarolBufferModel extends ImportavelModel
      * Buffer reprogramado da revenda: uma linha por cliente, com os pedidos dele
      * (maior volume primeiro) e o volume total. Ordem: setor (sem setor no fim),
      * volume total (maior primeiro) e cliente.
-     * O nome é o fantasia do Cadastro de clientes (01.20.11); na falta, o do Cora (razão social).
+     * O nome é sempre o fantasia: do Cadastro de clientes (01.20.11); na falta, o da última
+     * importação do Cora (Crítica GOD); depois o do arquivo do Cora; por último a razão social.
      * O arquivo do Cora não traz o setor: vem do Cadastro de clientes (Promax 01.20.11,
      * código e descrição) e, se o cliente não estiver lá, da última importação do Cora (Crítica GOD).
      */
@@ -31,14 +32,14 @@ class FarolBufferModel extends ImportavelModel
             'SELECT GROUP_CONCAT(b.numero_pedido ORDER BY b.volume_hl DESC, b.numero_pedido SEPARATOR \', \') AS numero_pedido,
                     COUNT(*) AS pedidos,
                     b.cliente_codigo,
-                    COALESCE(NULLIF(MAX(c.nome_fantasia), \'\'), MAX(b.nome_fantasia), NULLIF(MAX(c.razao_social), \'\')) AS nome_fantasia,
+                    COALESCE(NULLIF(MAX(c.nome_fantasia), \'\'), MAX(p.nome_fantasia), NULLIF(MAX(b.nome_fantasia), \'\'), NULLIF(MAX(c.razao_social), \'\')) AS nome_fantasia,
                     SUM(b.volume_hl) AS volume_hl,
                     MAX(COALESCE(b.setor_codigo, c.setor_codigo, p.setor_codigo)) AS setor_codigo,
                     MAX(CASE WHEN c.setor_codigo IS NOT NULL THEN c.setor_descricao ELSE p.setor_descricao END) AS setor_descricao
              FROM farol_buffer b
              LEFT JOIN clientes c ON c.revenda = b.revenda AND c.codigo = b.cliente_codigo
              LEFT JOIN (
-                 SELECT cliente_codigo, MAX(setor_codigo) AS setor_codigo, MAX(setor_descricao) AS setor_descricao
+                 SELECT cliente_codigo, MAX(setor_codigo) AS setor_codigo, MAX(setor_descricao) AS setor_descricao, MAX(NULLIF(nome_fantasia, \'\')) AS nome_fantasia
                  FROM pedidos_cora
                  WHERE revenda = :revenda_cora
                  GROUP BY cliente_codigo
@@ -56,8 +57,8 @@ class FarolBufferModel extends ImportavelModel
     /**
      * Clientes de um mapa (códigos da coluna Clientes do 03.11.49.02), na ordem do mapa:
      * nome, setor e volume (HL) roteirizado do Cora (ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO).
-     * O nome e o setor vêm do Cadastro de clientes (01.20.11) e, na falta, do Cora
-     * (farol_buffer / última importação da Crítica). Cliente sem pedido no Cora vem com volume 0.
+     * O nome (fantasia) e o setor vêm do Cadastro de clientes (01.20.11) e, na falta, da última
+     * importação da Crítica / farol_buffer (mesma ordem de reprogramados()). Cliente sem pedido no Cora vem com volume 0.
      *
      * @param int[] $codigos
      */
@@ -86,7 +87,7 @@ class FarolBufferModel extends ImportavelModel
 
         $stmt = $this->db->prepare(
             "SELECT m.codigo AS cliente_codigo,
-                    COALESCE(NULLIF(c.nome_fantasia, ''), b.nome_fantasia, NULLIF(c.razao_social, '')) AS nome_fantasia,
+                    COALESCE(NULLIF(c.nome_fantasia, ''), p.nome_fantasia, NULLIF(b.nome_fantasia, ''), NULLIF(c.razao_social, '')) AS nome_fantasia,
                     COALESCE(c.setor_codigo, p.setor_codigo) AS setor_codigo,
                     CASE WHEN c.setor_codigo IS NOT NULL THEN c.setor_descricao ELSE p.setor_descricao END AS setor_descricao,
                     COALESCE(b.volume_hl, 0) AS volume_hl,
@@ -100,7 +101,7 @@ class FarolBufferModel extends ImportavelModel
                  GROUP BY cliente_codigo
              ) b ON b.cliente_codigo = m.codigo
              LEFT JOIN (
-                 SELECT cliente_codigo, MAX(setor_codigo) AS setor_codigo, MAX(setor_descricao) AS setor_descricao
+                 SELECT cliente_codigo, MAX(setor_codigo) AS setor_codigo, MAX(setor_descricao) AS setor_descricao, MAX(NULLIF(nome_fantasia, '')) AS nome_fantasia
                  FROM pedidos_cora
                  WHERE revenda = :revenda_cora
                  GROUP BY cliente_codigo
