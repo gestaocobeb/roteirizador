@@ -139,6 +139,7 @@ Limites padrão da Prioridade: 5 clientes e 15 HL por setor nas Mesas 52 e 53; 5
 - Nas **Notas de troca em rota** (03.02.37), as notas das operações **9, 23 e 33** são ignoradas (`Importador::OPERACOES_IGNORADAS_NOTAS_TROCA`). A mensagem da importação informa quantas notas de cada operação foram descartadas.
 - O 03.02.37 serve a duas importações diferentes. **Histórico de notas** alimenta o "Já comprou?" da Crítica. **Notas de troca em rota** alimenta a aba Troca. Escolha o tipo certo.
 - Pedidos do Cora com **Tipo pedido = REPOSICAO** são ignorados na importação (`Importador::TIPOS_PEDIDO_IGNORADOS`).
+- Pedidos do Cora com **Situação atend. pedido = FALTA** são excluídos na importação e não entram na Crítica GOD (`Importador::ATENDIMENTOS_IGNORADOS`); ATENDIDO_PARCIAL, ANULADO e os demais continuam.
 - **Excluir importação**: só a importação **vigente** pode ser excluída. Vigente é a última de cada tipo em cada revenda; no Cora, a última de cada data de entrega na revenda. A exclusão apaga os dados que ela trouxe: no Cora, os pedidos da data; nos cadastros, a base inteira. Prioridades e decisões da data são mantidas e voltam a valer se o Cora for reimportado. O registro continua no histórico como "Excluída", com autor e data.
 - O leitor (`app/Helpers/PlanilhaLeitor.php`) lê em streaming com as extensões nativas `zip` e `xmlreader`, sem biblioteca externa.
 

@@ -43,7 +43,7 @@
             <div class="card-body small">
                 <h2 class="h6">O que cada importação faz</h2>
                 <ul class="mb-0 ps-3">
-                    <li><strong>Pedidos Cora</strong>: base do dia. Use o export itemizado (com "Volume hectolitro") para o cálculo de HL. Pedidos com Tipo pedido <strong>REPOSICAO</strong> são ignorados.</li>
+                    <li><strong>Pedidos Cora</strong>: base do dia. Use o export itemizado (com "Volume hectolitro") para o cálculo de HL. Pedidos com Tipo pedido <strong>REPOSICAO</strong> são ignorados, e os com Situação atend. pedido <strong>FALTA</strong> são excluídos.</li>
                     <li><strong>01.20.11</strong>: nome, cidade, setor e dia de visita dos clientes.</li>
                     <li><strong>03.02.37</strong>: indicador "Já comprou?" (quantidade de notas).</li>
                     <li><strong>03.02.24</strong>: indicador de Black List.</li>

@@ -222,6 +222,12 @@ class Importador
     private const TIPOS_PEDIDO_IGNORADOS = ['reposicao'];
 
     /**
+     * Situações de atendimento do Cora (coluna "Situação atend. pedido", normalizada)
+     * descartadas na importação: pedido em FALTA não entra na Crítica GOD.
+     */
+    private const ATENDIMENTOS_IGNORADOS = ['falta'];
+
+    /**
      * Operações do 03.02.37 (coluna "Operacao") descartadas na importação das
      * notas de troca em rota.
      */
@@ -490,6 +496,7 @@ class Importador
     {
         $registros = [];
         $ignorados = [];
+        $emFalta = [];
 
         foreach ($brutos as $b) {
             $cliente = self::codigo($b['cliente_codigo'] ?? '');
@@ -502,6 +509,11 @@ class Importador
             $tipo = self::normalizar($b['tipo_pedido'] ?? '');
             if (in_array($tipo, self::TIPOS_PEDIDO_IGNORADOS, true)) {
                 $ignorados[$pedido] = true;
+                continue;
+            }
+
+            if (in_array(self::normalizar($b['situacao_atendimento'] ?? ''), self::ATENDIMENTOS_IGNORADOS, true)) {
+                $emFalta[$pedido] = true;
                 continue;
             }
 
@@ -535,6 +547,9 @@ class Importador
 
         if ($ignorados) {
             $this->avisos[] = count($ignorados) . ' pedido(s) de REPOSIÇÃO ignorado(s)';
+        }
+        if ($emFalta) {
+            $this->avisos[] = count($emFalta) . ' pedido(s) em FALTA (Situação atend. pedido) excluído(s)';
         }
 
         return $registros;
