@@ -69,6 +69,7 @@ class Importador
                 'critica_5' => 'criticas 5',
                 'critica_6' => 'criticas 6',
                 'unidade_venda' => 'cod unidade venda',
+                'idade' => 'idade',
             ],
             // "tipo pedido" é obrigatório para garantir o descarte das reposições.
             'obrigatorios' => ['numero_pedido', 'tipo_pedido', 'cliente_codigo', 'valor_total'],
@@ -542,6 +543,7 @@ class Importador
                 'produto_descricao' => self::texto($b['produto_descricao'] ?? '', 150) ?: null,
                 'critica_fora_rota' => self::texto($b['critica_2'] ?? '', 150) ?: null,
                 'criticas' => $criticas ? mb_substr(implode(' | ', $criticas), 0, 600) : null,
+                'idade' => is_numeric(trim($b['idade'] ?? '')) ? max(0, (int) round((float) trim($b['idade']))) : null,
             ];
         }
 

@@ -147,9 +147,13 @@ CREATE TABLE IF NOT EXISTS pedidos_cora (
     produto_descricao VARCHAR(150) NULL,
     critica_fora_rota VARCHAR(150) NULL COMMENT 'Coluna "Críticas 2" do Cora',
     criticas VARCHAR(600) NULL COMMENT 'Críticas 1 a 6 concatenadas',
+    idade SMALLINT UNSIGNED NULL COMMENT 'Coluna "Idade" do Cora (dias do pedido)',
     INDEX idx_pedidos_cora_cliente (data_referencia, revenda, cliente_codigo),
     INDEX idx_pedidos_cora_mesa (data_referencia, gerente_codigo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Instalações anteriores à idade do pedido na Crítica GOD (versão 1.13.0).
+ALTER TABLE pedidos_cora ADD COLUMN IF NOT EXISTS idade SMALLINT UNSIGNED NULL COMMENT 'Coluna "Idade" do Cora (dias do pedido)' AFTER criticas;
 
 -- ---------------------------------------------------------------------------
 -- Cadastros de apoio (substituídos integralmente, por revenda, a cada importação)

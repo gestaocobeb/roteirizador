@@ -107,6 +107,7 @@
                     <th>Visita</th>
                     <th>Indicadores</th>
                     <th class="text-end">Pedidos</th>
+                    <th class="text-end text-nowrap" data-filtro-excel="idade" data-filtro-sufixo=" dia(s)"><span title="Coluna Idade do Cora (pedido mais antigo do cliente)">Idade</span></th>
                     <th class="text-end">Valor</th>
                     <th class="text-end">HL</th>
                     <th class="text-end" title="Linhas de nota no relatório 03.02.37">Já comprou?</th>
@@ -123,6 +124,7 @@
                         data-indicadores="<?= e(implode(' ', $l['indicadores'])) ?>"
                         data-valor="<?= e(number_format((float) $l['valor_pedido'], 2, '.', '')) ?>"
                         data-hl="<?= e(number_format((float) $l['volume_hl'], 4, '.', '')) ?>"
+                        data-idade="<?= e((string) $l['idade']) ?>"
                         class="<?= $l['decisao'] !== null ? 'linha-decidida' : '' ?>">
                         <td class="fw-semibold text-nowrap">
                             <?php if ($revenda === null): ?><span class="badge badge-revenda"><?= e($l['revenda']) ?></span><?php endif; ?>
@@ -155,6 +157,13 @@
                             <?php endif; ?>
                         </td>
                         <td class="text-end"><?= e((string) $l['qtd_pedidos']) ?></td>
+                        <td class="text-end text-nowrap">
+                            <?php if ($l['idade'] === null): ?>
+                                <span class="text-muted">&mdash;</span>
+                            <?php else: ?>
+                                <?= e((string) $l['idade']) ?> <?= (int) $l['idade'] === 1 ? 'dia' : 'dias' ?>
+                            <?php endif; ?>
+                        </td>
                         <td class="text-end text-nowrap"><?= e(fmt_moeda($l['valor_pedido'])) ?></td>
                         <td class="text-end"><?= e(fmt_hl($l['volume_hl'])) ?></td>
                         <td class="text-end"><?= e((string) $l['compras']) ?></td>

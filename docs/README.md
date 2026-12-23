@@ -88,6 +88,7 @@ O usuário do Comercial é vinculado a **uma ou mais Mesas** (tabela `usuarios_m
 | Fora de rota | Coluna "Críticas 2" do Cora |
 | Valor dos pedidos | Soma do "Valor total" do Cora **por pedido distinto** (o export itemizado repete o valor do pedido em cada item) |
 | HL | Soma do "Volume hectolitro" do Cora |
+| Idade | Coluna "Idade" do Cora (coluna V), em dias; com vários pedidos, vale o mais antigo (maior idade). Filtro igual ao do Excel no funil do cabeçalho (lista de idades com caixas de seleção, pesquisa e "(Selecionar tudo)"). Pedidos importados antes da versão 1.13.0 aparecem com "—" até reimportar |
 | Já comprou? | Quantidade de linhas do cliente no 03.02.37 |
 | Mesa | "Cód. gerente vendas" do Cora (Crítica) / Mesa do setor (Prioridade) |
 | Mapa Sinergia | PDVs, HL e valor por cidade, calculados a partir da Crítica |

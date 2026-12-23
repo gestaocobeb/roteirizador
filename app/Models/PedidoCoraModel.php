@@ -14,6 +14,7 @@ class PedidoCoraModel extends ImportavelModel
         'numero_pedido', 'tipo_pedido', 'situacao_pedido', 'situacao_atendimento', 'municipio',
         'cliente_codigo', 'cliente_nome', 'nome_fantasia', 'setor_codigo', 'setor_descricao',
         'gerente_codigo', 'valor_total', 'volume_hl', 'produto_descricao', 'critica_fora_rota', 'criticas',
+        'idade',
     ];
 
     /**
@@ -83,7 +84,8 @@ class PedidoCoraModel extends ImportavelModel
      * Uma linha por cliente com todos os indicadores da Crítica GOD.
      *
      * O valor do pedido é somado por pedido distinto, pois o export itemizado
-     * do Cora repete o "Valor total" do pedido em cada item.
+     * do Cora repete o "Valor total" do pedido em cada item. Idade é a do
+     * pedido mais antigo do cliente (coluna "Idade" do Cora).
      */
     public function resumoCritica(string $data, ?string $revenda = null, ?int $mesa = null): array
     {
@@ -99,6 +101,7 @@ class PedidoCoraModel extends ImportavelModel
                        p.volume_hl,
                        p.fora_rota,
                        p.criticas,
+                       p.idade,
                        v.valor_pedido,
                        (tl.id IS NOT NULL) AS top_line,
                        COALESCE(bl.ocorrencias, 0) AS black_list,
@@ -120,7 +123,8 @@ class PedidoCoraModel extends ImportavelModel
                            COUNT(DISTINCT numero_pedido) AS qtd_pedidos,
                            SUM(volume_hl) AS volume_hl,
                            MAX(critica_fora_rota) AS fora_rota,
-                           MAX(criticas) AS criticas
+                           MAX(criticas) AS criticas,
+                           MAX(idade) AS idade
                     FROM pedidos_cora
                     WHERE data_referencia = :data1
                     GROUP BY revenda, cliente_codigo

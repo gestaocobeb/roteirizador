@@ -112,7 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Crítica: filtros locais da tabela (texto, setor, decisão, indicadores e faixas de valor/HL).
+    // Crítica: filtros locais da tabela (texto, setor, decisão, indicadores e faixas de valor/HL)
+    // e filtros estilo Excel nos cabeçalhos marcados com data-filtro-excel.
     const tabela = document.querySelector('[data-filtro-tabela]');
     const painelFiltros = document.getElementById('filtrosCritica');
     const campo = (id) => document.getElementById(id);
@@ -149,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 && (!decisao || linha.dataset.decisao === decisao)
                 && dentroDaFaixa(parseFloat(linha.dataset.valor), valorMin, valorMax)
                 && dentroDaFaixa(parseFloat(linha.dataset.hl), hlMin, hlMax)
+                && filtrosExcel.every((f) => f.aceita(linha.dataset[f.chave] ?? ''))
                 && (!comAlerta || linha.dataset.alerta === '1')
                 && (!semAlerta || linha.dataset.alerta === '0')
                 && atendeIndicadores;
@@ -159,6 +161,105 @@ document.addEventListener('DOMContentLoaded', () => {
         atualizarContadores();
     }
 
+    // Filtro estilo Excel: o funil do cabeçalho abre a lista de valores da coluna com
+    // caixas de seleção, pesquisa e "(Selecionar tudo)". Valor vazio aparece como "(Vazias)".
+    const filtrosExcel = [];
+    tabela?.querySelectorAll('[data-filtro-excel]').forEach((th) => {
+        const chave = th.dataset.filtroExcel;
+        const sufixo = th.dataset.filtroSufixo || '';
+        const linhas = [...tabela.querySelectorAll('tbody tr')];
+        const valores = [...new Set(linhas.map((l) => l.dataset[chave] ?? ''))].sort((a, b) => {
+            if (a === '' || b === '') {
+                return a === '' ? 1 : -1;
+            }
+            return (parseFloat(a) - parseFloat(b)) || a.localeCompare(b);
+        });
+        const novo = (tag, classe = '') => Object.assign(document.createElement(tag), { className: classe });
+
+        const caixa = novo('div', 'dropdown d-inline-block');
+        const botao = novo('button', 'btn btn-sm btn-link p-0 ms-1 lh-1');
+        botao.type = 'button';
+        botao.title = 'Filtrar';
+        botao.dataset.bsToggle = 'dropdown';
+        botao.dataset.bsAutoClose = 'outside';
+        botao.setAttribute('data-bs-popper-config', '{"strategy":"fixed"}');
+        const icone = novo('i', 'bi bi-funnel');
+        botao.append(icone);
+
+        const menu = novo('div', 'dropdown-menu dropdown-menu-end p-2 text-start fw-normal');
+        menu.style.minWidth = '12rem';
+        menu.style.textTransform = 'none';
+        menu.style.letterSpacing = 'normal';
+        const pesquisa = novo('input', 'form-control form-control-sm mb-2');
+        pesquisa.type = 'search';
+        pesquisa.placeholder = 'Pesquisar';
+        const lista = novo('div', 'overflow-auto');
+        lista.style.maxHeight = '15rem';
+
+        const item = (rotulo) => {
+            const linha = novo('label', 'form-check d-block mb-1 text-nowrap');
+            const marca = novo('input', 'form-check-input');
+            marca.type = 'checkbox';
+            marca.checked = true;
+            linha.append(marca, document.createTextNode(' ' + rotulo));
+            return [linha, marca];
+        };
+        const [linhaTodos, marcaTodos] = item('(Selecionar tudo)');
+        const itens = valores.map((valor) => {
+            const qtd = linhas.filter((l) => (l.dataset[chave] ?? '') === valor).length;
+            const texto = valor === '' ? '(Vazias)' : valor + sufixo;
+            const [linha, marca] = item(texto + ' (' + qtd + ')');
+            lista.append(linha);
+            return { valor, texto: texto.toLowerCase(), linha, marca };
+        });
+
+        const limparBotao = novo('button', 'btn btn-sm btn-outline-secondary w-100 mt-2');
+        limparBotao.type = 'button';
+        limparBotao.textContent = 'Limpar filtro';
+        menu.append(pesquisa, linhaTodos, lista, limparBotao);
+        caixa.append(botao, menu);
+        th.append(caixa);
+
+        const visiveis = () => itens.filter((i) => !i.linha.classList.contains('d-none'));
+        const atualizar = () => {
+            const marcados = visiveis().filter((i) => i.marca.checked).length;
+            marcaTodos.checked = marcados > 0 && marcados === visiveis().length;
+            marcaTodos.indeterminate = marcados > 0 && !marcaTodos.checked;
+            const ativo = itens.some((i) => !i.marca.checked);
+            icone.className = ativo ? 'bi bi-funnel-fill' : 'bi bi-funnel';
+            botao.classList.toggle('text-primary', ativo);
+            aplicarFiltros();
+        };
+
+        pesquisa.addEventListener('input', () => {
+            const termo = pesquisa.value.trim().toLowerCase();
+            itens.forEach((i) => {
+                i.linha.classList.toggle('d-none', termo !== '' && !i.texto.includes(termo));
+                // Como no Excel, pesquisar mantém marcados só os valores encontrados.
+                i.marca.checked = !i.linha.classList.contains('d-none');
+            });
+            atualizar();
+        });
+        marcaTodos.addEventListener('change', () => {
+            visiveis().forEach((i) => { i.marca.checked = marcaTodos.checked; });
+            atualizar();
+        });
+        itens.forEach((i) => i.marca.addEventListener('change', atualizar));
+
+        const limpar = () => {
+            pesquisa.value = '';
+            itens.forEach((i) => { i.linha.classList.remove('d-none'); i.marca.checked = true; });
+            atualizar();
+        };
+        limparBotao.addEventListener('click', limpar);
+
+        filtrosExcel.push({
+            chave,
+            aceita: (valor) => itens.every((i) => i.marca.checked) || itens.some((i) => i.valor === valor && i.marca.checked),
+            limpar,
+        });
+    });
+
     if (painelFiltros) {
         painelFiltros.addEventListener('input', aplicarFiltros);
         painelFiltros.addEventListener('change', aplicarFiltros);
@@ -168,6 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
             painelFiltros.querySelectorAll('select').forEach((c) => { c.value = ''; });
             painelFiltros.querySelectorAll('input[type="checkbox"]').forEach((c) => { c.checked = false; });
             campo('modoQualquer').checked = true;
+            filtrosExcel.forEach((f) => f.limpar());
             aplicarFiltros();
         });
     }
