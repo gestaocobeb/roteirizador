@@ -6,13 +6,15 @@ use App\Core\Logger;
 use App\Helpers\OtifArquivos;
 use App\Helpers\Revenda;
 use App\Models\OtifConfigModel;
+use App\Models\OtifExpurgoModel;
 
 /**
  * Aba OTIF (Logística): On Time, In Full e OTIF por visita e por SKU, rankings,
  * motivos, clusters de clientes e RMD, a partir do consulta-pedidos do Promax.
  * O painel roda no navegador (public/assets/js/otif.js) dentro de um iframe, para
  * não misturar o CSS dele com o Bootstrap do sistema. Este Controller entrega a
- * página, lista/entrega/recebe os relatórios (storage/otif) e guarda as metas.
+ * página, lista/entrega/recebe os relatórios (storage/otif) e guarda as metas e os
+ * expurgos (cliente + dia fora do resultado, só o administrador grava).
  */
 class OtifController extends BaseController
 {
@@ -34,6 +36,15 @@ class OtifController extends BaseController
             'rmd' => base_url('otif/rmd'),
             'metas' => base_url('otif/metas'),
             'importar' => base_url('otif/importar'),
+            'expurgos' => base_url('otif/expurgos'),
+            'removerExpurgo' => base_url('otif/expurgos/remover'),
+            'admin' => $this->perfil() === 'admin',
+            // Revendas do usuário, com o "Cód. unidade venda" do consulta-pedidos.
+            'revendas' => array_map(fn ($sigla) => [
+                'sigla' => $sigla,
+                'nome' => Revenda::nome($sigla),
+                'unidade' => Revenda::REVENDAS[$sigla]['unidade_venda'],
+            ], array_values($this->revendasPermitidas())),
             'csrf' => csrf_token(),
         ];
 
@@ -111,6 +122,62 @@ class OtifController extends BaseController
         }
 
         (new OtifConfigModel())->gravar(self::CHAVE_METAS, json_encode($dados, JSON_UNESCAPED_UNICODE), (int) $this->usuario()['id']);
+        $this->json(['ok' => true]);
+    }
+
+    /** Expurgos das revendas do usuário, com o "Cód. unidade venda" de cada um. */
+    public function expurgos(): void
+    {
+        $lista = (new OtifExpurgoModel())->dasRevendas($this->revendasPermitidas());
+        foreach ($lista as &$expurgo) {
+            $expurgo['unidade'] = Revenda::REVENDAS[$expurgo['revenda']]['unidade_venda'] ?? null;
+        }
+        unset($expurgo);
+
+        $this->json($lista);
+    }
+
+    /** Grava um expurgo (só administrador; rota com AdminMiddleware). Corpo JSON. */
+    public function salvarExpurgo(): void
+    {
+        $dados = json_decode((string) file_get_contents('php://input'), true);
+        $dados = is_array($dados) ? $dados : [];
+
+        $revenda = strtoupper(trim((string) ($dados['revenda'] ?? '')));
+        $cliente = trim((string) ($dados['cliente'] ?? ''));
+        $data = trim((string) ($dados['data'] ?? ''));
+        $motivo = trim((string) ($dados['motivo'] ?? ''));
+        $dia = \DateTime::createFromFormat('!Y-m-d', $data);
+
+        if (!$this->podeAcessarRevenda($revenda)) {
+            $this->json(['erro' => 'Escolha a revenda.'], 422);
+        }
+        if (!preg_match('/^\d{1,9}$/', $cliente) || (int) $cliente === 0) {
+            $this->json(['erro' => 'Informe o código do cliente (só números).'], 422);
+        }
+        if (!$dia || $dia->format('Y-m-d') !== $data) {
+            $this->json(['erro' => 'Informe a data de entrega.'], 422);
+        }
+        if (mb_strlen($motivo) < 3 || mb_strlen($motivo) > 255) {
+            $this->json(['erro' => 'Informe o motivo do expurgo (de 3 a 255 caracteres).'], 422);
+        }
+
+        (new OtifExpurgoModel())->salvar($revenda, (int) $cliente, $data, $motivo, (int) $this->usuario()['id']);
+        Logger::info("OTIF: expurgo {$revenda} cliente {$cliente} em {$data} por usuário " . $this->usuario()['id']);
+        $this->json(['ok' => true]);
+    }
+
+    /** Remove um expurgo (só administrador). Corpo JSON {id}. */
+    public function removerExpurgo(): void
+    {
+        $dados = json_decode((string) file_get_contents('php://input'), true);
+        $id = (int) (is_array($dados) ? ($dados['id'] ?? 0) : 0);
+
+        if ($id <= 0 || !(new OtifExpurgoModel())->remover($id)) {
+            $this->json(['erro' => 'Expurgo não encontrado.'], 404);
+        }
+
+        Logger::info("OTIF: expurgo {$id} removido por usuário " . $this->usuario()['id']);
         $this->json(['ok' => true]);
     }
 

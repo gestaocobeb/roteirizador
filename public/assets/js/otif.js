@@ -103,6 +103,19 @@ let arquivosBase = []; // [{ nome, txt, ordem, tamanho, usados }] do mais recent
 // Base compacta do servidor (todos os relatórios já somados, ver OtifArquivos::base); os itens
 // de arquivosBase vindos do servidor ficam sem txt, só com os dados para a lista de relatórios.
 let baseServidor = null;
+// Expurgos (tabela otif_expurgos): "unidade|cliente|data entrega" -> expurgo; os pedidos
+// do cliente nesse dia ficam fora de todos os indicadores (contados em ex.pedidos).
+let expurgos = [], expurgoMapa = new Map(), expurgosErro = '';
+const chaveExpurgo = (unidade, cliente, data) => `${unidade}|${parseInt(cliente, 10) || cliente}|${data}`;
+async function carregarExpurgos() {
+  expurgosErro = '';
+  try {
+    const r = await fetch(CFG.expurgos, { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    expurgos = await r.json();
+  } catch (e) { expurgos = []; expurgosErro = 'Não foi possível carregar os expurgos: o resultado está sem eles.'; }
+  expurgoMapa = new Map(expurgos.map(x => [chaveExpurgo(x.unidade, x.cliente_codigo, x.data_entrega), x]));
+}
 
 function indiceCab(txt, nome) {
   const fim = txt.indexOf('\n');
@@ -150,6 +163,9 @@ function processar(arquivos) {
   };
   const ign = { 'REPOSICAO (coluna G)': 0, 'Setor 12 ou acima de 600 (coluna AO)': 0, 'Tipo movimento fora de VENDA/BONIFICACAO (coluna AI)': 0 };
   IGNORAR_SITUACAO.forEach(s => ign[s + ' (coluna H)'] = 0);
+  const IGN_EXPURGO = 'Expurgados (cliente no dia)';
+  if (expurgoMapa.size) ign[IGN_EXPURGO] = 0;
+  for (const x of expurgoMapa.values()) { x.pedidos = 0; x.nome = ''; }
   const mapa = new Map();
   const usadosPorRelatorio = {};   // base do servidor: pedidos que vieram de cada relatório
 
@@ -185,6 +201,10 @@ function processar(arquivos) {
     if (setor === 12 || setor > 600) { ign['Setor 12 ou acima de 600 (coluna AO)']++; continue; }
     const movimento = g(r, 'Desc. tipo movimento');
     if (movimento !== 'VENDA' && movimento !== 'BONIFICACAO') { ign['Tipo movimento fora de VENDA/BONIFICACAO (coluna AI)']++; continue; }
+    if (expurgoMapa.size) {                    // expurgo do administrador: cliente fora no dia (Data entrega)
+      const ex = expurgoMapa.get(chaveExpurgo(unidade, g(r, 'Cód. cliente'), dataIso(g(r, 'Data entrega'))));
+      if (ex) { ex.pedidos++; ex.nome = ex.nome || g(r, 'Nome fantasia') || g(r, 'Nome cliente'); ign[IGN_EXPURGO]++; continue; }
+    }
     const situacao = g(r, 'Situação pedido');
     // CANCELADO / FATURADO_NF_CANCELADA / REJEITADO: fora do On Time, mas contam como falta no In Full
     const cancelado = IGNORAR_SITUACAO.has(situacao);
@@ -269,6 +289,7 @@ async function carregarTudo() {
   const r = await fetch(CFG.arquivos, { cache: 'no-store' });
   if (!r.ok) throw new Error();
   const lista = await r.json();
+  await carregarExpurgos();
   if (!lista.length) { aviso('', 'Nenhum relatório na pasta ainda. Use a aba <b>Importar planilha</b> ou arraste o CSV aqui.'); mostrarDrop(); return; }
   aviso('', `Lendo ${lista.length} relatório(s)...`);
   arquivosBase = lista.map(a => ({ nome: a.nome, tamanho: a.tamanho, ordem: ordemArquivo(a.nome, a.alterado), usados: 0 }));
@@ -800,7 +821,59 @@ function renderArquivos() {
       <td class="n">${fmtInt(a.usados)}${a.usados === 0 ? ' <span class="sub">(todos atualizados por relatórios mais novos)</span>' : ''}</td></tr>`).join('') ||
       '<tr><td colspan="4" class="sub">Nenhum relatório importado ainda.</td></tr>') +
     arquivosRmd.map(a => `<tr><td>${esc(a.nome)}<span class="badge">RMD</span></td><td>${dt(a.ordem)}</td><td class="n">${(a.tamanho / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB</td><td class="n">${fmtInt(a.usados)} avaliações</td></tr>`).join('') + '</tbody>';
+  renderExpurgos();
 }
+
+// ---------- expurgos ----------
+const revendasCfg = CFG.revendas || [];
+function renderExpurgos() {
+  const form = $('fExpurgo');
+  form.classList.toggle('hidden', !CFG.admin || !revendasCfg.length);
+  if (!$('exRevenda').options.length) {
+    $('exRevenda').innerHTML = (revendasCfg.length > 1 ? '<option value="">Escolha...</option>' : '') +
+      revendasCfg.map(r => `<option value="${esc(r.sigla)}">${esc(r.sigla)} - ${esc(r.nome)}</option>`).join('');
+  }
+  if (expurgosErro) $('exStatus').textContent = expurgosErro;
+  const nomeRev = s => (revendasCfg.find(r => r.sigla === s) || {}).nome || '';
+  $('tExpurgos').innerHTML = '<thead><tr><th>Revenda</th><th>Cliente</th><th>Data entrega</th><th>Motivo</th><th class="n">Pedidos fora</th><th>Expurgado por</th>' +
+    (CFG.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    (expurgos.map(x => `<tr><td>${esc(x.revenda)} - ${esc(nomeRev(x.revenda))}</td>
+      <td>${esc(x.cliente_codigo)}${x.nome ? ' - ' + esc(x.nome) : ''}</td><td>${fmtData(x.data_entrega)}</td><td>${esc(x.motivo)}</td>
+      <td class="n">${fmtInt(x.pedidos)}${!x.pedidos ? ' <span class="sub">(nenhum pedido do cliente nesse dia na base)</span>' : ''}</td>
+      <td>${esc(x.usuario_nome)}<br><span class="sub">${fmtData(String(x.criado_em).slice(0, 10))} ${String(x.criado_em).slice(11, 16)}</span></td>
+      ${CFG.admin ? `<td><button type="button" data-remover-expurgo="${esc(x.id)}">Remover</button></td>` : ''}</tr>`).join('') ||
+      `<tr><td colspan="${CFG.admin ? 7 : 6}" class="sub">Nenhum cliente expurgado.</td></tr>`) + '</tbody>';
+}
+// Grava/remove no servidor e recalcula o painel com a lista nova.
+async function enviarExpurgo(url, corpo) {
+  let resp = null;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: hdrPost({ 'Content-Type': 'application/json' }), body: JSON.stringify(corpo) });
+    resp = await r.json().catch(() => null);
+    if (!r.ok || !resp || !resp.ok) throw new Error((resp && resp.erro) || 'Não foi possível gravar o expurgo.');
+  } catch (e) { $('exStatus').textContent = e.message; return false; }
+  await carregarExpurgos();
+  if (arquivosBase.length) usarBase(); else renderExpurgos();
+  return true;
+}
+$('fExpurgo').addEventListener('submit', async e => {
+  e.preventDefault();
+  const corpo = { revenda: $('exRevenda').value, cliente: $('exCliente').value.trim(), data: $('exData').value, motivo: $('exMotivo').value.trim() };
+  $('exStatus').textContent = 'Gravando...';
+  if (await enviarExpurgo(CFG.expurgos, corpo)) {
+    const rev = revendasCfg.find(r => r.sigla === corpo.revenda);
+    const x = rev && expurgoMapa.get(chaveExpurgo(rev.unidade, corpo.cliente, corpo.data));
+    $('exStatus').textContent = `Cliente ${corpo.cliente} expurgado em ${fmtData(corpo.data)}: ${fmtInt(x ? x.pedidos : 0)} pedido(s) fora do resultado.`;
+    $('exCliente').value = ''; $('exMotivo').value = '';
+  }
+});
+$('tExpurgos').addEventListener('click', async e => {
+  const b = e.target.closest('[data-remover-expurgo]'); if (!b) return;
+  const x = expurgos.find(y => String(y.id) === b.dataset.removerExpurgo); if (!x) return;
+  if (!confirm(`Remover o expurgo do cliente ${x.cliente_codigo} em ${fmtData(x.data_entrega)}? Ele volta para o resultado.`)) return;
+  $('exStatus').textContent = 'Removendo...';
+  if (await enviarExpurgo(CFG.removerExpurgo, { id: x.id })) $('exStatus').textContent = `Expurgo do cliente ${x.cliente_codigo} em ${fmtData(x.data_entrega)} removido.`;
+});
 const dropImp = $('dropImp');
 ['dragenter', 'dragover'].forEach(ev => dropImp.addEventListener(ev, e => { e.preventDefault(); dropImp.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => dropImp.addEventListener(ev, e => { e.preventDefault(); dropImp.classList.remove('over'); }));

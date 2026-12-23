@@ -112,6 +112,9 @@ $router->get('/otif/rmd', [OtifController::class, 'rmd'], $logistica);
 $router->get('/otif/metas', [OtifController::class, 'metas'], $logistica);
 $router->post('/otif/metas', [OtifController::class, 'salvarMetas'], $logisticaPost);
 $router->post('/otif/importar', [OtifController::class, 'importar'], $logisticaPost);
+$router->get('/otif/expurgos', [OtifController::class, 'expurgos'], $logistica);
+$router->post('/otif/expurgos', [OtifController::class, 'salvarExpurgo'], $adminPost);
+$router->post('/otif/expurgos/remover', [OtifController::class, 'removerExpurgo'], $adminPost);
 
 // Administração de usuários
 $router->get('/usuarios', [UsuarioController::class, 'index'], $admin);

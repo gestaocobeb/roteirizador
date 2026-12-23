@@ -497,3 +497,18 @@ CREATE TABLE IF NOT EXISTS otif_configuracoes (
     UNIQUE KEY uk_otif_configuracoes_chave (chave),
     CONSTRAINT fk_otif_configuracoes_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- OTIF: expurgos feitos pelo administrador. Os pedidos do cliente com essa Data entrega
+-- (na unidade da revenda) ficam fora de todos os indicadores do painel. Só gravado aqui;
+-- os relatórios em storage/otif não são alterados.
+CREATE TABLE IF NOT EXISTS otif_expurgos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    cliente_codigo INT UNSIGNED NOT NULL COMMENT 'Cód. cliente do consulta-pedidos',
+    data_entrega DATE NOT NULL COMMENT 'Data entrega do consulta-pedidos',
+    motivo VARCHAR(255) NOT NULL,
+    usuarios_id INT UNSIGNED NOT NULL,
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_otif_expurgos (revenda, cliente_codigo, data_entrega),
+    CONSTRAINT fk_otif_expurgos_usuarios FOREIGN KEY (usuarios_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

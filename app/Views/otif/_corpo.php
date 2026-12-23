@@ -297,6 +297,18 @@
       <div class="row"><div><h2>Relatórios que formam a base</h2><p class="hint" style="margin:0">Do exportado por último para o mais antigo. Todos são usados juntos; "Pedidos usados" mostra quantos pedidos de cada um valem hoje.</p></div></div>
       <div class="scroll wide"><table id="tArquivos"></table></div>
     </div>
+    <div class="card" id="cardExpurgos" style="margin-top:12px">
+      <div class="row"><div><h2>Expurgos</h2><p class="hint" style="margin:0">Cliente expurgado no dia: todos os pedidos dele com essa <b>Data entrega</b> ficam fora do resultado (On Time, In Full, OTIF, SKU, rankings e clusters). Os relatórios não são alterados; remover o expurgo volta o cliente para a conta. Só o administrador expurga.</p></div></div>
+      <form id="fExpurgo" class="hidden" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:12px 0" autocomplete="off">
+        <label class="sub">Revenda<br><select id="exRevenda" required></select></label>
+        <label class="sub">Cód. cliente<br><input id="exCliente" inputmode="numeric" pattern="\d{1,9}" maxlength="9" required style="width:120px"></label>
+        <label class="sub">Data entrega<br><input id="exData" type="date" required></label>
+        <label class="sub" style="flex:1;min-width:220px">Motivo<br><input id="exMotivo" maxlength="255" minlength="3" required style="width:100%" placeholder="Ex.: cliente fechado, pedido duplicado..."></label>
+        <button type="submit" class="primario">Expurgar</button>
+      </form>
+      <p class="sub" id="exStatus"></p>
+      <div class="scroll wide"><table id="tExpurgos"></table></div>
+    </div>
   </section>
 </main>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
