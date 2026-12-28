@@ -327,11 +327,12 @@ abstract class BaseController extends Controller
 
     /**
      * Uploads válidos do campo (simples ou múltiplo), validando extensão e MIME real.
-     * Arquivo inválido volta para $retorno com a mensagem de erro.
+     * Arquivo inválido volta para $retorno com a mensagem de erro; com $retorno null
+     * (chamadas via fetch) responde JSON 422 {erro}.
      *
      * @return array<int, array{caminho: string, extensao: string}> extensao = 'csv' ou 'xlsx' (para o PlanilhaLeitor)
      */
-    protected function arquivosEnviados(string $campo, array $extensoes, string $retorno): array
+    protected function arquivosEnviados(string $campo, array $extensoes, ?string $retorno): array
     {
         $arquivos = $_FILES[$campo] ?? null;
         if (!$arquivos) {
@@ -352,7 +353,7 @@ abstract class BaseController extends Controller
             $nome = basename((string) $nome);
 
             if ($erros[$i] !== UPLOAD_ERR_OK || !is_uploaded_file($temporarios[$i])) {
-                $this->voltar($retorno, 'danger', "Não foi possível receber o arquivo {$nome} (verifique o limite upload_max_filesize).");
+                $this->recusarUpload($retorno, "Não foi possível receber o arquivo {$nome} (verifique o limite upload_max_filesize).");
             }
 
             $extensao = strtolower(pathinfo($nome, PATHINFO_EXTENSION));
@@ -361,8 +362,8 @@ abstract class BaseController extends Controller
             $mimes = $planilha ? self::MIMES_XLSX : self::MIMES_TEXTO;
 
             if (!in_array($extensao, $extensoes, true) || !in_array($mime, $mimes, true)) {
-                \App\Core\Logger::warning("Upload recusado em {$retorno}: {$nome} com MIME {$mime}");
-                $this->voltar($retorno, 'danger', "O arquivo {$nome} não está num formato aceito (" . implode(', ', $extensoes) . ').');
+                \App\Core\Logger::warning('Upload recusado em ' . ($retorno ?? ($_SERVER['REQUEST_URI'] ?? '')) . ": {$nome} com MIME {$mime}");
+                $this->recusarUpload($retorno, "O arquivo {$nome} não está num formato aceito (" . implode(', ', $extensoes) . ').');
             }
 
             // O leitor trata .inf/.txt como CSV e .xlsm como .xlsx.
@@ -370,5 +371,14 @@ abstract class BaseController extends Controller
         }
 
         return $validos;
+    }
+
+    private function recusarUpload(?string $retorno, string $mensagem): void
+    {
+        if ($retorno === null) {
+            $this->json(['erro' => $mensagem], 422);
+        }
+
+        $this->voltar($retorno, 'danger', $mensagem);
     }
 }

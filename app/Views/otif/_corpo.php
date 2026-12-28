@@ -306,6 +306,12 @@
         <label class="sub" style="flex:1;min-width:220px">Motivo<br><input id="exMotivo" maxlength="255" minlength="3" required style="width:100%" placeholder="Ex.: cliente fechado, pedido duplicado..."></label>
         <button type="submit" class="primario">Expurgar</button>
       </form>
+      <form id="fExpurgoLote" class="hidden" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 12px;padding-top:12px;border-top:1px solid var(--border)" autocomplete="off">
+        <label class="sub">Subir em lote (.xlsx ou .csv: Revenda, Cód. cliente, Data entrega, Motivo)<br><input id="exArquivo" type="file" accept=".xlsx,.xlsm,.csv" required></label>
+        <label class="sub" style="flex:1;min-width:220px">Motivo para as linhas sem motivo (opcional)<br><input id="exMotivoLote" maxlength="255" style="width:100%" placeholder="Ex.: cliente fechado"></label>
+        <button type="submit" class="primario">Enviar planilha</button>
+        <button type="button" id="btnModeloExpurgo">Baixar modelo</button>
+      </form>
       <p class="sub" id="exStatus"></p>
       <div class="scroll wide"><table id="tExpurgos"></table></div>
     </div>

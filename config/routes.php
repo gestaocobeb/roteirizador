@@ -115,6 +115,8 @@ $router->post('/otif/importar', [OtifController::class, 'importar'], $logisticaP
 $router->get('/otif/expurgos', [OtifController::class, 'expurgos'], $logistica);
 $router->post('/otif/expurgos', [OtifController::class, 'salvarExpurgo'], $adminPost);
 $router->post('/otif/expurgos/remover', [OtifController::class, 'removerExpurgo'], $adminPost);
+$router->post('/otif/expurgos/lote', [OtifController::class, 'importarExpurgos'], $adminPost);
+$router->get('/otif/expurgos/modelo', [OtifController::class, 'modeloExpurgos'], $admin);
 
 // Administração de usuários
 $router->get('/usuarios', [UsuarioController::class, 'index'], $admin);

@@ -829,6 +829,7 @@ const revendasCfg = CFG.revendas || [];
 function renderExpurgos() {
   const form = $('fExpurgo');
   form.classList.toggle('hidden', !CFG.admin || !revendasCfg.length);
+  $('fExpurgoLote').classList.toggle('hidden', !CFG.admin || !revendasCfg.length || !CFG.expurgosLote);
   if (!$('exRevenda').options.length) {
     $('exRevenda').innerHTML = (revendasCfg.length > 1 ? '<option value="">Escolha...</option>' : '') +
       revendasCfg.map(r => `<option value="${esc(r.sigla)}">${esc(r.sigla)} - ${esc(r.nome)}</option>`).join('');
@@ -867,6 +868,30 @@ $('fExpurgo').addEventListener('submit', async e => {
     $('exCliente').value = ''; $('exMotivo').value = '';
   }
 });
+// Lote: planilha enviada ao servidor, que valida tudo (qualquer erro recusa a planilha inteira).
+$('fExpurgoLote').addEventListener('submit', async e => {
+  e.preventDefault();
+  const arquivo = $('exArquivo').files[0]; if (!arquivo) return;
+  const corpo = new FormData();
+  corpo.append('planilha', arquivo);
+  corpo.append('motivo', $('exMotivoLote').value.trim());
+  const botao = e.submitter; if (botao) botao.disabled = true;
+  $('exStatus').textContent = 'Enviando planilha...';
+  try {
+    const r = await fetch(CFG.expurgosLote, { method: 'POST', headers: hdrPost(), body: corpo });
+    const resp = await r.json().catch(() => null);
+    if (!r.ok || !resp || !resp.ok) throw new Error((resp && resp.erro) || 'Não foi possível gravar a planilha.');
+    await carregarExpurgos();
+    if (arquivosBase.length) usarBase(); else renderExpurgos();
+    $('exStatus').textContent = `Planilha gravada: ${fmtInt(resp.incluidos)} expurgo(s) incluído(s), ${fmtInt(resp.atualizados)} já existente(s) atualizado(s).`;
+    $('exArquivo').value = ''; $('exMotivoLote').value = '';
+  } catch (erro) {
+    $('exStatus').textContent = erro.message;
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+});
+$('btnModeloExpurgo').addEventListener('click', () => { location.href = CFG.expurgosModelo; });
 $('tExpurgos').addEventListener('click', async e => {
   const b = e.target.closest('[data-remover-expurgo]'); if (!b) return;
   const x = expurgos.find(y => String(y.id) === b.dataset.removerExpurgo); if (!x) return;

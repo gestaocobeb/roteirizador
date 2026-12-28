@@ -102,9 +102,9 @@
                 <tr>
                     <th>Cód.</th>
                     <th>Cliente</th>
-                    <th>Cidade</th>
+                    <th class="text-nowrap" data-filtro-excel="cidade">Cidade</th>
                     <th>Setor</th>
-                    <th>Visita</th>
+                    <th class="text-nowrap" data-filtro-excel="visita" data-filtro-ordem="SEG,TER,QUA,QUI,SEX,SAB,DOM"><span title="Dia de visita do cadastro de clientes (Promax 01.20.11)">Dia de visita</span></th>
                     <th>Indicadores</th>
                     <th class="text-end">Pedidos</th>
                     <th class="text-end text-nowrap" data-filtro-excel="idade" data-filtro-sufixo=" dia(s)"><span title="Coluna Idade do Cora (pedido mais antigo do cliente)">Idade</span></th>
@@ -125,6 +125,8 @@
                         data-valor="<?= e(number_format((float) $l['valor_pedido'], 2, '.', '')) ?>"
                         data-hl="<?= e(number_format((float) $l['volume_hl'], 4, '.', '')) ?>"
                         data-idade="<?= e((string) $l['idade']) ?>"
+                        data-cidade="<?= e(trim((string) $l['cidade'])) ?>"
+                        data-visita="<?= e(rtrim((string) $l['dia_visita'], '/ ')) ?>"
                         class="<?= $l['decisao'] !== null ? 'linha-decidida' : '' ?>">
                         <td class="fw-semibold text-nowrap">
                             <?php if ($revenda === null): ?><span class="badge badge-revenda"><?= e($l['revenda']) ?></span><?php endif; ?>
@@ -136,7 +138,7 @@
                                 <div class="small text-muted text-truncate" style="max-width: 16rem"><?= e($l['razao_social']) ?></div>
                             <?php endif; ?>
                         </td>
-                        <td><?= e($l['cidade']) ?></td>
+                        <td><?= e(trim((string) $l['cidade'])) ?></td>
                         <td><?= e((string) $l['setor_codigo']) ?></td>
                         <td class="small"><?= e(rtrim((string) $l['dia_visita'], '/ ')) ?></td>
                         <td>

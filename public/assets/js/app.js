@@ -168,11 +168,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const chave = th.dataset.filtroExcel;
         const sufixo = th.dataset.filtroSufixo || '';
         const linhas = [...tabela.querySelectorAll('tbody tr')];
+        // data-filtro-ordem (opcional): ordem fixa pelo 1º termo do valor (ex.: dias SEG..DOM em "QUI/DOM").
+        const ordem = th.dataset.filtroOrdem ? th.dataset.filtroOrdem.split(',') : [];
+        const posicao = (v) => {
+            const i = ordem.indexOf(v.split('/')[0].trim().toUpperCase());
+            return i < 0 ? ordem.length : i;
+        };
         const valores = [...new Set(linhas.map((l) => l.dataset[chave] ?? ''))].sort((a, b) => {
             if (a === '' || b === '') {
                 return a === '' ? 1 : -1;
             }
-            return (parseFloat(a) - parseFloat(b)) || a.localeCompare(b);
+            return (posicao(a) - posicao(b)) || (parseFloat(a) - parseFloat(b)) || a.localeCompare(b);
         });
         const novo = (tag, classe = '') => Object.assign(document.createElement(tag), { className: classe });
 
