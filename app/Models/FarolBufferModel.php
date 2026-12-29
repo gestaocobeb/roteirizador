@@ -17,6 +17,95 @@ class FarolBufferModel extends ImportavelModel
 
     protected array $colunasImportacao = ['numero_pedido', 'cliente_codigo', 'nome_fantasia', 'tipo_pedido', 'situacao_pedido', 'tipo_buffer', 'setor_codigo', 'setor_descricao', 'volume_hl'];
 
+    /** Rótulo dos produtos que não estão na planilha "Tipo de produto". */
+    public const SEM_TIPO = 'Sem tipo';
+
+    /**
+     * Grava os pedidos e, em farol_buffer_produtos, o HL somado por situação e produto
+     * (chave 'produtos' de cada pedido, montada pelo Importador). Tudo numa transação.
+     */
+    public function substituirRevenda(string $revenda, array $registros): int
+    {
+        $porProduto = [];
+        foreach ($registros as $pedido) {
+            foreach ($pedido['produtos'] ?? [] as $codigo => $produto) {
+                $chave = $pedido['situacao_pedido'] . '|' . $codigo;
+                $porProduto[$chave] ??= ['situacao' => $pedido['situacao_pedido'], 'codigo' => $codigo, 'descricao' => $produto['descricao'], 'volume' => 0.0];
+                $porProduto[$chave]['volume'] += $produto['volume_hl'];
+            }
+        }
+
+        $this->db->beginTransaction();
+
+        try {
+            $this->limparRevenda($revenda);
+            $total = $this->inserirLote($registros, ['revenda' => $revenda]);
+
+            $stmt = $this->db->prepare(
+                'INSERT INTO farol_buffer_produtos (revenda, situacao_pedido, produto_codigo, produto_descricao, volume_hl)
+                 VALUES (:revenda, :situacao, :codigo, :descricao, :volume)'
+            );
+            foreach ($porProduto as $p) {
+                $stmt->execute(['revenda' => $revenda, 'situacao' => $p['situacao'], 'codigo' => $p['codigo'], 'descricao' => $p['descricao'], 'volume' => round($p['volume'], 4)]);
+            }
+
+            $this->db->commit();
+
+            return $total;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Apaga os pedidos e o HL por produto da revenda. */
+    public function limparRevenda(string $revenda): int
+    {
+        $stmt = $this->db->prepare('DELETE FROM farol_buffer_produtos WHERE revenda = :revenda');
+        $stmt->execute(['revenda' => $revenda]);
+
+        return parent::limparRevenda($revenda);
+    }
+
+    /**
+     * Buffer (REPROGRAMADO) da revenda por tipo de produto: [['tipo' =>, 'volume_hl' =>, 'produtos' =>]],
+     * em ordem alfabética do tipo e "Sem tipo" no fim. O tipo vem de produtos_tipos na hora da
+     * consulta (atualizar a planilha de tipos não exige reimportar o buffer).
+     * Lista vazia quando o arquivo foi importado antes da versão 1.15.0 (sem os produtos).
+     */
+    public function bufferPorTipo(string $revenda): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COALESCE(t.tipo, :sem_tipo) AS tipo,
+                    SUM(b.volume_hl) AS volume_hl,
+                    COUNT(DISTINCT b.produto_codigo) AS produtos
+             FROM farol_buffer_produtos b
+             LEFT JOIN produtos_tipos t ON t.revenda = b.revenda AND t.produto_codigo = b.produto_codigo
+             WHERE b.revenda = :revenda AND b.situacao_pedido = :buffer
+             GROUP BY t.tipo
+             ORDER BY t.tipo IS NULL, t.tipo'
+        );
+        $stmt->execute(['sem_tipo' => self::SEM_TIPO, 'revenda' => $revenda, 'buffer' => self::BUFFER]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** Produtos do buffer da revenda que não estão na planilha "Tipo de produto" (para o aviso). */
+    public function produtosSemTipo(string $revenda): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT b.produto_codigo, MAX(b.produto_descricao) AS produto_descricao, SUM(b.volume_hl) AS volume_hl
+             FROM farol_buffer_produtos b
+             LEFT JOIN produtos_tipos t ON t.revenda = b.revenda AND t.produto_codigo = b.produto_codigo
+             WHERE b.revenda = :revenda AND b.situacao_pedido = :buffer AND t.id IS NULL
+             GROUP BY b.produto_codigo
+             ORDER BY SUM(b.volume_hl) DESC'
+        );
+        $stmt->execute(['revenda' => $revenda, 'buffer' => self::BUFFER]);
+
+        return $stmt->fetchAll();
+    }
+
     /**
      * Buffer reprogramado da revenda: uma linha por cliente, com os pedidos dele
      * (maior volume primeiro) e o volume total. Ordem: setor (sem setor no fim),

@@ -42,6 +42,8 @@ class FarolController extends BaseController
                 'digitados' => $dados,
                 'buffer' => $reprogramados,
                 'buffer_importado' => $roteirizado !== null,
+                'buffer_tipos' => $roteirizado !== null ? $buffer->bufferPorTipo($revenda) : [],
+                'produtos_sem_tipo' => $roteirizado !== null ? $buffer->produtosSemTipo($revenda) : [],
                 'lista_mapa' => $mapasPedidos && $revendaPedida === $revenda
                     ? $this->listaDosMapas($revenda, $farol['grupos'], $mapasPedidos)
                     : null,
@@ -52,7 +54,7 @@ class FarolController extends BaseController
             'farois' => $farois,
             'resumo' => Farol::resumo($farois),
             'tipos' => Farol::TIPOS,
-            'tiposImportacao' => array_intersect_key(Importador::TIPOS, array_flip(['farol_mapas', 'farol_buffer'])),
+            'tiposImportacao' => array_intersect_key(Importador::TIPOS, array_flip(['farol_mapas', 'farol_buffer', 'tipos_produto'])),
             'podeImportarTodas' => count($this->revendasPermitidas()) > 1,
         ]);
     }

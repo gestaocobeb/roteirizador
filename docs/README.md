@@ -148,10 +148,13 @@ Limites padrão da Prioridade: 5 clientes e 15 HL por setor nas Mesas 52 e 53; 5
 
 ## Farol (substitui a "PLANILHA FAROL")
 
-Painel do dia por revenda (Logística), equivalente às abas "Plan1" e "R. 03.11.49.02" da planilha. Cada revenda tem um card com os indicadores e há um "Resumo do dia" com a soma das revendas. Os dados chegam por dois tipos de importação, enviados pela própria tela do Farol ou por Importações (aceitam "Todas"):
+Painel do dia por revenda (Logística), equivalente às abas "Plan1" e "R. 03.11.49.02" da planilha. Cada revenda tem um card com os indicadores e há um "Resumo do dia" com a soma das revendas. Os dados chegam por três tipos de importação, enviados pela própria tela do Farol ou por Importações (aceitam "Todas"):
 
 - **Farol - Mapas roteirizados (Promax 03.11.49.02)**: um registro por mapa. A revenda vem da coluna UNB.
-- **Farol - Pedidos do Cora (pedidos_roteirizacao)**: export do Cora `<filial>_<n>_pedidos_roteirizacao_<data>.csv`, um item por linha. Grava um registro por pedido e Situação do pedido (coluna K) com o HectoLitro (coluna W) somado. A revenda vem do CodigoFilialVenda (772003 = PM, 1883003 = LP, 984507 = AB). O arquivo não traz setor: no buffer, o setor do cliente (código e descrição) vem do **Cadastro de clientes (Promax 01.20.11)** e, se o cliente não estiver lá, da última importação do Cora usada na Crítica. O 01.20.11 traz o código do cliente com ponto de milhar ("45.554"), lido como 45554.
+- **Farol - Pedidos do Cora (pedidos_roteirizacao)**: export do Cora `<filial>_<n>_pedidos_roteirizacao_<data>.csv`, um item por linha. Grava um registro por pedido e Situação do pedido (coluna K) com o HectoLitro (coluna W) somado. A revenda vem do CodigoFilialVenda (772003 = PM, 1883003 = LP, 984507 = AB). O arquivo não traz setor: no buffer, o setor do cliente (código e descrição) vem do **Cadastro de clientes (Promax 01.20.11)** e, se o cliente não estiver lá, da última importação do Cora usada na Crítica. O 01.20.11 traz o código do cliente com ponto de milhar ("45.554"), lido como 45554. Desde a versão 1.15.0 grava também o HL somado por Situação do pedido e produto (colunas Item e DescricaoItem) em `farol_buffer_produtos`, base do buffer por tipo de produto.
+- **Tipo de produto (Produto x Cesta)**: planilha com a coluna **Produto** ("32683 · ANTARCTICA PILSEN LATA 473ML" ou só o código) e a coluna **Cesta** (tipo: Cerveja OW, Cerveja RGB, NAB TT, Marketplace TT...). Grava `produtos_tipos` por revenda; com **Todas**, a mesma lista é gravada em todas as revendas do usuário. Código repetido vale a última linha (com aviso).
+
+**Buffer por tipo de produto**: abaixo de "Volume buffer (HL)", o card de cada revenda (e a imagem do WhatsApp) mostra o HL do buffer (REPROGRAMADO) separado pelo tipo do produto, em ordem alfabética. O tipo é procurado na hora em `produtos_tipos`: atualizar a planilha de tipos não exige reimportar o buffer. Produto fora da planilha entra em **Sem tipo** (em vermelho; o cursor sobre o valor lista os produtos). Buffer importado antes da versão 1.15.0 não tem os produtos: a tela pede para reimportar o arquivo do Cora.
 
 Cada importação substitui os dados da revenda. Os volumes vendido, roteirizado e buffer saem do arquivo do Cora; no card da revenda são digitadas as observações de Spot e recarga e, se preciso, o ajuste das quantidades de Mapas FF, Mapas Spot e Recarga (tabela `farol_revendas`; a coluna `volume_vendido_hl` ficou sem uso).
 
@@ -166,6 +169,7 @@ Regras (`app/Helpers/Farol.php`):
 | Tipo do mapa | Placa repetida no arquivo: o 1º mapa da placa segue a regra normal e os seguintes (2º, 3º, 4º...) = Recarga. Placa começando com `REC` = Recarga; carga "Freteiro" = Spot; demais = FF |
 | Volume roteirizado (HL) | Soma do HectoLitro (W) com Situação do pedido (K) = ENVIADO_HUB_FATURAMENTO ou AGUARDANDO_ROTEIRIZACAO |
 | Volume buffer (HL) | Soma do HectoLitro (W) com Situação do pedido (K) = REPROGRAMADO |
+| Buffer por tipo de produto | O mesmo HL do buffer somado pelo tipo (Cesta) de cada Item na planilha Tipo de produto; a soma dos tipos é o Volume buffer |
 | Volume vendido (HL) | Soma do HectoLitro (W) com Situação do pedido (K) = ENVIADO_HUB_FATURAMENTO, AGUARDANDO_ROTEIRIZACAO ou REPROGRAMADO (= roteirizado + buffer; CANCELADO não entra) |
 | Clientes roteirizados | Soma das "Entregas" de todos os mapas (FF + Spot + Recarga) |
 | Clientes buffer | Clientes distintos com pedido REPROGRAMADO (na planilha era digitado) |

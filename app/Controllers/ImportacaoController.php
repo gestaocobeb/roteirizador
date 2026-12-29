@@ -13,6 +13,7 @@ use App\Models\ImportacaoModel;
 use App\Models\ImportavelModel;
 use App\Models\IndicadorVendaModel;
 use App\Models\PedidoCoraModel;
+use App\Models\ProdutoTipoModel;
 use App\Models\SetorModel;
 use App\Models\TopLineModel;
 use App\Models\TravaModel;
@@ -64,8 +65,8 @@ class ImportacaoController extends BaseController
         // "todas": o arquivo traz várias revendas e é separado pela coluna de revenda de cada linha.
         $todasRevendas = $revenda === self::TODAS_REVENDAS;
 
-        if ($todasRevendas && !Importador::separaPorRevenda($tipo)) {
-            $this->voltar($retorno, 'danger', 'A opção "Todas" vale só para o Cora, o 03.18.05 e os relatórios do Farol, que informam a revenda em cada linha. Para este relatório, escolha a revenda.');
+        if ($todasRevendas && !Importador::separaPorRevenda($tipo) && !Importador::igualEmTodas($tipo)) {
+            $this->voltar($retorno, 'danger', 'A opção "Todas" vale só para o Cora, o 03.18.05, os relatórios do Farol e o Tipo de produto. Para este relatório, escolha a revenda.');
         }
 
         if ($todasRevendas ? count($this->revendasPermitidas()) < 2 : !$this->podeAcessarRevenda($revenda)) {
@@ -117,9 +118,16 @@ class ImportacaoController extends BaseController
         try {
             $importador = new Importador();
             $setores = (new SetorModel())->codigos();
-            $porRevenda = $todasRevendas
-                ? $importador->lerTodasRevendas($tipo, $destino, $extensao, $setores)
-                : [$revenda => $importador->ler($tipo, $destino, $extensao, $revenda, $setores)];
+            if ($todasRevendas && Importador::igualEmTodas($tipo)) {
+                // Lista sem revenda (ex.: Tipo de produto): a mesma vale para cada revenda do usuário.
+                $permitidas = array_values($this->revendasPermitidas());
+                $registros = $importador->ler($tipo, $destino, $extensao, $permitidas[0], $setores);
+                $porRevenda = array_fill_keys($permitidas, $registros);
+            } else {
+                $porRevenda = $todasRevendas
+                    ? $importador->lerTodasRevendas($tipo, $destino, $extensao, $setores)
+                    : [$revenda => $importador->ler($tipo, $destino, $extensao, $revenda, $setores)];
+            }
 
             // Revendas do arquivo que o usuário não acessa não são gravadas.
             $foraDoAcesso = array_diff(array_keys($porRevenda), $this->revendasPermitidas());
@@ -226,6 +234,7 @@ class ImportacaoController extends BaseController
             'indicadores' => new IndicadorVendaModel(),
             'farol_mapas' => new FarolMapaModel(),
             'farol_buffer' => new FarolBufferModel(),
+            'tipos_produto' => new ProdutoTipoModel(),
         };
     }
 }

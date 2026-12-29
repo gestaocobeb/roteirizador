@@ -141,7 +141,7 @@
             ctx.fillText(textoAjustado(ctx, revenda.titulo, larguraCard - 24), x + larguraCard / 2, yCards + 29);
 
             revenda.linhas.forEach((linha, j) => {
-                const [rotulo, valor, obs] = linha;
+                const [rotulo, valor, obs, recuada] = linha;
                 const y = yCards + 64 + j * ALTURA_LINHA;
 
                 if (j > 0) {
@@ -158,14 +158,16 @@
                 // Valor primeiro: o rótulo usa só o espaço que sobra (com folga de 14px).
                 ctx.textAlign = 'right';
                 ctx.fillStyle = COR.texto;
-                ctx.font = `bold 21px ${FONTE}`;
+                // Linha recuada (ex.: buffer por tipo de produto): fonte menor, sem negrito.
+                ctx.font = recuada ? `17px ${FONTE}` : `bold 21px ${FONTE}`;
                 ctx.fillText(valor, x + larguraCard - 16, meio);
                 const larguraValor = ctx.measureText(valor).width;
+                const recuo = recuada ? 36 : 16;
 
                 ctx.textAlign = 'left';
                 ctx.fillStyle = COR.rotulo;
-                ctx.font = `18px ${FONTE}`;
-                ctx.fillText(textoAjustado(ctx, rotulo, larguraCard - 32 - larguraValor - 14), x + 16, meio);
+                ctx.font = recuada ? `16px ${FONTE}` : `18px ${FONTE}`;
+                ctx.fillText(textoAjustado(ctx, rotulo, larguraCard - 16 - recuo - larguraValor - 14), x + recuo, meio);
 
                 if (obs) {
                     ctx.textAlign = 'right';

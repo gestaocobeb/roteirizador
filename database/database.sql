@@ -323,6 +323,29 @@ ALTER TABLE farol_buffer ADD COLUMN IF NOT EXISTS setor_descricao VARCHAR(100) N
 -- Novo arquivo do Cora com a situação do pedido (versão 1.8.0).
 ALTER TABLE farol_buffer ADD COLUMN IF NOT EXISTS situacao_pedido VARCHAR(40) NULL COMMENT 'SituacaoPedido (coluna K)' AFTER tipo_pedido;
 
+-- HL do arquivo do Cora (pedidos_roteirizacao) somado por situação e produto (Item),
+-- gravado junto com farol_buffer. Base do buffer por tipo de produto (versão 1.15.0).
+CREATE TABLE IF NOT EXISTS farol_buffer_produtos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    situacao_pedido VARCHAR(40) NOT NULL COMMENT 'SituacaoPedido (coluna K)',
+    produto_codigo INT UNSIGNED NOT NULL COMMENT 'Item',
+    produto_descricao VARCHAR(150) NULL COMMENT 'DescricaoItem',
+    volume_hl DECIMAL(12,4) NOT NULL DEFAULT 0,
+    INDEX idx_farol_buffer_produtos (revenda, situacao_pedido, produto_codigo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tipo de cada produto (planilha "Tipo de produto": Produto x Cesta), por revenda.
+-- Importação com "Todas" grava a mesma lista em todas as revendas do usuário.
+CREATE TABLE IF NOT EXISTS produtos_tipos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    revenda VARCHAR(2) NOT NULL,
+    produto_codigo INT UNSIGNED NOT NULL,
+    produto_descricao VARCHAR(150) NULL,
+    tipo VARCHAR(60) NOT NULL COMMENT 'Coluna Cesta (ex.: Cerveja OW, NAB TT)',
+    UNIQUE KEY uk_produtos_tipos (revenda, produto_codigo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Dados digitados no Farol por revenda (não vêm de relatório): volume vendido do
 -- Promax 03.01.47.01 (Quebra 1: Geral) e observações dos mapas Spot e da recarga.
 CREATE TABLE IF NOT EXISTS farol_revendas (

@@ -62,12 +62,16 @@ foreach ($farois as $revenda => $f) {
             'arquivo' => 'mapas-' . implode('-', $numerosLista) . '-' . strtolower($revenda) . '.png',
         ];
     }
+    // Buffer por tipo de produto, logo abaixo do Volume buffer.
+    // 4º item true = linha recuada (detalhe da linha anterior) na imagem.
+    $linhasTipos = array_map(fn ($t) => ['• ' . $t['tipo'], fmt_hl($t['volume_hl']), '', true], $f['buffer_tipos']);
     $imagem['revendas'][] = [
         'titulo' => $revenda . ' - ' . Revenda::nome($revenda),
         'linhas' => [
             ['Volume vendido (HL)', $f['volume_vendido'] === null ? '—' : fmt_hl($f['volume_vendido']), ''],
             ['Volume roteirizado (HL)', $f['volume_roteirizado'] === null ? '—' : fmt_hl($f['volume_roteirizado']), ''],
             ['Volume buffer (HL)', fmt_hl($f['volume_buffer']), ''],
+            ...$linhasTipos,
             ['Clientes roteirizados', $fmtInt($f['clientes_roteirizados']), ''],
             ['Clientes buffer', $fmtInt($f['clientes_buffer']), ''],
             ['Peso roteirizado (kg)', $fmtInt($f['peso_roteirizado']), ''],
@@ -127,6 +131,23 @@ if (count($farois) > 1) {
                                 <th class="ps-3">Volume buffer (HL)</th>
                                 <td class="text-end pe-3"><?= $f['buffer_importado'] ? e(fmt_hl($f['volume_buffer'])) : '<span class="text-muted">importar</span>' ?></td>
                             </tr>
+                            <?php foreach ($f['buffer_tipos'] as $t): ?>
+                                <?php
+                                $semTipo = $t['tipo'] === \App\Models\FarolBufferModel::SEM_TIPO;
+                                $dica = $semTipo
+                                    ? 'Produtos fora da planilha Tipo de produto: ' . implode(', ', array_map(fn ($p) => $p['produto_codigo'] . ' ' . $p['produto_descricao'], array_slice($f['produtos_sem_tipo'], 0, 10))) . (count($f['produtos_sem_tipo']) > 10 ? '...' : '') . '. Importe o Tipo de produto atualizado.'
+                                    : $t['produtos'] . ' produto(s)';
+                                ?>
+                                <tr class="small">
+                                    <th class="ps-4 fw-normal <?= $semTipo ? 'text-danger' : 'text-muted' ?>"><i class="bi bi-arrow-return-right"></i> <?= e($t['tipo']) ?></th>
+                                    <td class="text-end pe-3 <?= $semTipo ? 'text-danger' : 'text-muted' ?>" title="<?= e($dica) ?>" data-bs-toggle="tooltip"><?= e(fmt_hl($t['volume_hl'])) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if ($f['buffer_importado'] && !$f['buffer_tipos'] && (float) $f['volume_buffer'] > 0): ?>
+                                <tr class="small">
+                                    <td colspan="2" class="ps-4 text-muted"><i class="bi bi-info-circle"></i> Por tipo de produto: reimporte o arquivo do Cora (pedidos_roteirizacao).</td>
+                                </tr>
+                            <?php endif; ?>
                             <tr>
                                 <th class="ps-3">Clientes roteirizados</th>
                                 <td class="text-end pe-3"><?= e($fmtInt($f['clientes_roteirizados'])) ?></td>
@@ -278,6 +299,7 @@ if (count($farois) > 1) {
                     <li><strong>Cx/viagem:</strong> total de caixas do tipo ÷ quantidade de mapas do tipo.</li>
                     <li><strong>Ajuste das quantidades:</strong> Mapas FF, Mapas Spot e Recarga podem ser trocados no rodapé do cartão (em branco = quantidade do 03.11.49.02), com justificativa obrigatória, mostrada no cartão. O ajuste vale só para a entrega dos mapas importados quando foi salvo e entra na imagem do WhatsApp; Cx/viagem continua pelo arquivo.</li>
                     <li><strong>Volumes (Cora, pedidos_roteirizacao):</strong> soma do HectoLitro (coluna W) pela Situação do pedido (coluna K). <strong>Roteirizado:</strong> ENVIADO_HUB_FATURAMENTO + AGUARDANDO_ROTEIRIZACAO. <strong>Buffer:</strong> REPROGRAMADO. <strong>Vendido:</strong> as três juntas (CANCELADO não entra).</li>
+                    <li><strong>Buffer por tipo de produto:</strong> o HL do buffer separado pela Cesta de cada produto (importação <strong>Tipo de produto</strong>). Produto fora da planilha aparece em <span class="text-danger">Sem tipo</span>.</li>
                     <li><strong>Clientes buffer:</strong> clientes distintos dos pedidos REPROGRAMADO. O setor vem da base de clientes (ou da última importação do Cora da Crítica).</li>
                     <li><strong>Clientes dos mapas (recarga):</strong> em "Mapas e buffer", marque um ou mais mapas (ou digite os números); saem juntos numa tabela e numa imagem. Os clientes vêm da coluna Clientes do 03.11.49.02 (na ordem do mapa), o nome e o setor da base de clientes, e o volume (HL) do Cora (pedidos roteirizados do cliente; se ele estiver em mais de um mapa, é o total dele).</li>
                     <li>Cada importação substitui os dados da revenda; o histórico fica em Importações.</li>

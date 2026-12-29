@@ -50,6 +50,7 @@
                     <li><strong>Top Line</strong> e <strong>Travas</strong>: listas de apoio (colunas COD, NOME...).</li>
                     <li><strong>03.18.05</strong>: solicitações de troca consultadas na aba Troca (aceita o arquivo <code>.csv.inf</code> gerado pelo Promax).</li>
                     <li><strong>Notas de troca (03.02.37)</strong>: notas em rota do dia, listadas por setor na aba Troca. Não confundir com o 03.02.37 do histórico de notas.</li>
+                    <li><strong>Tipo de produto</strong>: planilha Produto x Cesta, que separa o buffer do Farol por tipo de produto. Com <strong>Todas</strong>, vale para todas as revendas.</li>
                     <li><strong>03.05.09</strong>: volume vendido por setor, base da Verba de troca (aba Aprovação troca). O <strong>17.03</strong> é opcional: se importado, o volume vendido do R$/HL passa a ser o dele (saída − devolução).</li>
                 </ul>
                 <p class="mb-0 mt-2 text-muted">Também é possível enviar as planilhas antigas: o sistema procura a aba com o nome correspondente (Cora, 01 20 11, TOP LINE, TRAVAS...).</p>

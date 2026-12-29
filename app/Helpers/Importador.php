@@ -27,7 +27,14 @@ class Importador
         'indicadores' => 'Indicadores de vendas (Promax 17.03)',
         'farol_mapas' => 'Farol - Mapas roteirizados (Promax 03.11.49.02)',
         'farol_buffer' => 'Farol - Pedidos do Cora (pedidos_roteirizacao)',
+        'tipos_produto' => 'Tipo de produto (Produto x Cesta)',
     ];
+
+    /**
+     * Listas que valem igual para todas as revendas (não informam a revenda): com "Todas",
+     * o mesmo arquivo é gravado em cada revenda do usuário.
+     */
+    private const IGUAIS_EM_TODAS = ['tipos_produto'];
 
     /**
      * Coluna do relatório que identifica a revenda: campo do layout => código em Revenda::REVENDAS.
@@ -208,8 +215,18 @@ class Importador
                 'situacao_pedido' => 'situacaopedido',
                 'tipo_buffer' => 'tipobuffer',
                 'volume_hl' => 'hectolitro',
+                'produto_codigo' => 'item',
+                'produto_descricao' => 'descricaoitem',
             ],
             'obrigatorios' => ['unidade_venda', 'numero_pedido', 'cliente_codigo', 'situacao_pedido', 'volume_hl'],
+        ],
+        'tipos_produto' => [
+            'abas' => ['Tipo de produto', 'Planilha1'],
+            'campos' => [
+                'produto' => ['produto', 'cod produto', 'item'],
+                'tipo' => ['cesta', 'tipo de produto', 'tipo'],
+            ],
+            'obrigatorios' => ['produto', 'tipo'],
         ],
     ];
 
@@ -275,6 +292,12 @@ class Importador
     public static function separaPorRevenda(string $tipo): bool
     {
         return isset(self::COLUNA_REVENDA[$tipo]);
+    }
+
+    /** Lista igual para todas as revendas (com "Todas", gravada em cada uma)? */
+    public static function igualEmTodas(string $tipo): bool
+    {
+        return in_array($tipo, self::IGUAIS_EM_TODAS, true);
     }
 
     /**
@@ -368,6 +391,7 @@ class Importador
             'indicadores' => $this->transformarIndicadores($brutos),
             'farol_mapas' => $this->transformarFarolMapas($brutos),
             'farol_buffer' => $this->transformarFarolBuffer($brutos),
+            'tipos_produto' => $this->transformarTiposProduto($brutos),
         };
     }
 
@@ -765,14 +789,65 @@ class Importador
                 'setor_codigo' => null,
                 'setor_descricao' => null,
                 'volume_hl' => 0.0,
+                'produtos' => [],
             ];
-            $pedidos[$chave]['volume_hl'] += self::numero($b['volume_hl'] ?? '');
+            $volume = self::numero($b['volume_hl'] ?? '');
+            $pedidos[$chave]['volume_hl'] += $volume;
+
+            // HL por produto (Item): base do buffer por tipo de produto no Farol.
+            $produto = self::codigo($b['produto_codigo'] ?? '');
+            if ($produto !== null) {
+                $pedidos[$chave]['produtos'][$produto] ??= ['descricao' => self::texto($b['produto_descricao'] ?? '', 150) ?: null, 'volume_hl' => 0.0];
+                $pedidos[$chave]['produtos'][$produto]['volume_hl'] += $volume;
+            }
         }
 
         return array_values(array_map(function (array $p): array {
             $p['volume_hl'] = round($p['volume_hl'], 4);
             return $p;
         }, $pedidos));
+    }
+
+    /**
+     * Planilha "Tipo de produto": coluna Produto no formato "32683 · ANTARCTICA PILSEN LATA 473ML"
+     * (ou só o código) e coluna Cesta com o tipo. Linha sem código é ignorada; código repetido
+     * vale a última linha.
+     */
+    private function transformarTiposProduto(array $brutos): array
+    {
+        $tipos = [];
+        $semCodigo = 0;
+        $conflitos = [];
+
+        foreach ($brutos as $b) {
+            $produto = trim($b['produto'] ?? '');
+            $tipo = self::texto($b['tipo'] ?? '', 60);
+
+            if (!preg_match('/^\s*(\d{1,9})\s*(?:[·\-–|:]\s*)?(.*)$/u', $produto, $m) || $tipo === '') {
+                $semCodigo += ($produto !== '' || $tipo !== '') ? 1 : 0;
+                continue;
+            }
+
+            $codigo = (int) $m[1];
+            if (isset($tipos[$codigo]) && $tipos[$codigo]['tipo'] !== $tipo) {
+                $conflitos[$codigo] = true;
+            }
+
+            $tipos[$codigo] = [
+                'produto_codigo' => $codigo,
+                'produto_descricao' => self::texto($m[2], 150) ?: null,
+                'tipo' => $tipo,
+            ];
+        }
+
+        if ($semCodigo) {
+            $this->avisos[] = "{$semCodigo} linha(s) sem código do produto ou sem tipo ignorada(s)";
+        }
+        if ($conflitos) {
+            $this->avisos[] = count($conflitos) . ' produto(s) repetido(s) com tipos diferentes (vale a última linha): ' . implode(', ', array_slice(array_keys($conflitos), 0, 10));
+        }
+
+        return array_values($tipos);
     }
 
     private function somarVolumePorSetor(array $brutos): array
