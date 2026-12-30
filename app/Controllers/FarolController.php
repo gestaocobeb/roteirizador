@@ -180,38 +180,6 @@ class FarolController extends BaseController
         return $lista;
     }
 
-    /** Texto iniciado por = + - @ seria interpretado como fórmula pelo Excel. */
-    private static function celula($valor): string
-    {
-        return preg_match('/^[=+\-@]/', (string) $valor) ? "'" . $valor : (string) $valor;
-    }
-
-    private static function numeroExcel($valor): string
-    {
-        return number_format((float) $valor, 2, ',', '');
-    }
-
-    /**
-     * Envia as linhas como CSV para Excel (";" e UTF-8 com BOM).
-     */
-    private function baixarCsv(array $linhas, string $arquivo): void
-    {
-        $saida = fopen('php://temp', 'r+');
-        fwrite($saida, "\xEF\xBB\xBF");
-        foreach ($linhas as $linha) {
-            fputcsv($saida, $linha, ';', '"', '');
-        }
-        rewind($saida);
-        $csv = stream_get_contents($saida);
-        fclose($saida);
-
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="' . $arquivo . '"');
-        header('Content-Length: ' . strlen($csv));
-        echo $csv;
-        exit;
-    }
-
     /**
      * Grava as observações de Spot e recarga e o ajuste das quantidades de mapas
      * FF, Spot e recarga (campo vazio = quantidade do 03.11.49.02).

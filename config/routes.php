@@ -57,6 +57,7 @@ $router->post('/aprovacao-troca/verba-extra/{id}/remover', [AprovacaoTrocaContro
 
 // Crítica GOD
 $router->get('/critica', [CriticaController::class, 'index'], $logado);
+$router->post('/critica/exportar', [CriticaController::class, 'exportar'], $logadoPost);
 $router->post('/critica/decisao', [CriticaController::class, 'decidir'], $logisticaPost);
 
 // Prioridade

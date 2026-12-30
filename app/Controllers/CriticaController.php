@@ -13,13 +13,7 @@ class CriticaController extends BaseController
 {
     public function index(): void
     {
-        $data = $this->dataReferencia();
-        $mesas = $this->mesas();
-        $mesa = $this->mesaSelecionada($mesas, true);
-        $revenda = $this->revendaSelecionada();
-
-        $resumo = (new PedidoCoraModel())->resumoCritica($data, $revenda, $mesa);
-        $linhas = array_map(fn ($linha) => $this->comAlertas($linha), $resumo);
+        [$data, $mesas, $mesa, $revenda, $resumo, $linhas] = $this->dadosCritica();
         $setoresNaTela = array_values(array_unique(array_filter(array_map('intval', array_column($linhas, 'setor_codigo')))));
         sort($setoresNaTela);
 
@@ -44,6 +38,76 @@ class CriticaController extends BaseController
             'podeDecidir' => $this->podeDecidirCritica(),
             'perfil' => $this->perfil(),
         ]);
+    }
+
+    /**
+     * Data, Salas, Sala e revenda em uso e as linhas da Crítica (com indicadores).
+     * Mesma consulta da tela e da exportação, para respeitar o isolamento por Sala.
+     */
+    private function dadosCritica(): array
+    {
+        $data = $this->dataReferencia();
+        $mesas = $this->mesas();
+        $mesa = $this->mesaSelecionada($mesas, true);
+        $revenda = $this->revendaSelecionada();
+
+        $resumo = (new PedidoCoraModel())->resumoCritica($data, $revenda, $mesa);
+        $linhas = array_map(fn ($linha) => $this->comAlertas($linha), $resumo);
+
+        return [$data, $mesas, $mesa, $revenda, $resumo, $linhas];
+    }
+
+    /**
+     * Exporta a Crítica em CSV (Excel). Se a tela estiver filtrada, o campo
+     * "clientes" traz as linhas visíveis ("REVENDA:código", separadas por vírgula)
+     * e só elas são exportadas; a consulta é a mesma da tela.
+     */
+    public function exportar(): void
+    {
+        [$data, , $mesa, $revenda, , $linhas] = $this->dadosCritica();
+
+        $clientes = trim((string) $this->input('clientes', ''));
+        if ($clientes !== '') {
+            $visiveis = array_flip(explode(',', $clientes));
+            $linhas = array_values(array_filter(
+                $linhas,
+                fn ($l) => isset($visiveis[$l['revenda'] . ':' . $l['cliente_codigo']])
+            ));
+        }
+
+        $csv = [[
+            'Revenda', 'Código', 'Cliente', 'Razão social', 'Cidade', 'Setor', 'Dia de visita',
+            'Indicadores', 'Críticas', 'Pedidos', 'Idade (dias)', 'Valor (R$)', 'HL', 'Já comprou?',
+            'Decisão', 'Observação', 'Decidido por', 'Decidido em',
+        ]];
+
+        foreach ($linhas as $l) {
+            $csv[] = [
+                $l['revenda'],
+                (string) $l['cliente_codigo'],
+                self::celula($l['nome'] ?? ''),
+                self::celula($l['razao_social'] ?? ''),
+                self::celula(trim((string) $l['cidade'])),
+                (string) $l['setor_codigo'],
+                rtrim((string) $l['dia_visita'], '/ '),
+                implode(', ', array_map(fn ($codigo) => self::INDICADORES[$codigo][0], $l['indicadores'])),
+                self::celula($l['criticas'] ?? ''),
+                (string) $l['qtd_pedidos'],
+                $l['idade'] === null ? '' : (string) $l['idade'],
+                self::numeroExcel($l['valor_pedido']),
+                number_format((float) $l['volume_hl'], 4, ',', ''),
+                (string) $l['compras'],
+                $l['decisao'] === null ? 'Pendente' : (CriticaDecisaoModel::DECISOES[$l['decisao']] ?? $l['decisao']),
+                self::celula($l['decisao_observacao'] ?? ''),
+                self::celula($l['decidido_por'] ?? ''),
+                $l['decidido_em'] ? fmt_data_hora($l['decidido_em']) : '',
+            ];
+        }
+
+        $arquivo = 'critica-god-' . $data
+            . ($revenda !== null ? '-' . strtolower($revenda) : '')
+            . ($mesa !== null ? '-sala-' . $mesa : '') . '.csv';
+        $this->baixarCsv($csv, $arquivo);
     }
 
     /** Valor abaixo do qual o pedido é sinalizado (referência da planilha original). */

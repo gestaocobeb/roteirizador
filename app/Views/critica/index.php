@@ -67,6 +67,17 @@
             <div class="col-auto">
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="limparFiltros"><i class="bi bi-x-circle"></i> Limpar</button>
             </div>
+            <div class="col-auto">
+                <form method="post" action="<?= e(base_url('critica/exportar')) ?>" id="formExportarCritica" class="m-0">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="data" value="<?= e($dataRef) ?>">
+                    <input type="hidden" name="mesa" value="<?= e((string) ($mesa ?? '')) ?>">
+                    <input type="hidden" name="clientes" value="">
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="Baixa as linhas exibidas (respeita os filtros)">
+                        <i class="bi bi-filetype-csv"></i> Exportar CSV
+                    </button>
+                </form>
+            </div>
             <div class="col-auto ms-auto small text-muted pb-1"><span id="contadorVisiveis"><?= e((string) $totais['clientes']) ?></span> exibidos</div>
         </div>
 
@@ -116,7 +127,8 @@
             </thead>
             <tbody>
                 <?php foreach ($linhas as $l): ?>
-                    <tr data-busca="<?= e(mb_strtolower($l['revenda'] . ' ' . $l['cliente_codigo'] . ' ' . $l['nome'] . ' ' . $l['razao_social'] . ' ' . $l['cidade'])) ?>"
+                    <tr data-chave="<?= e($l['revenda'] . ':' . $l['cliente_codigo']) ?>"
+                        data-busca="<?= e(mb_strtolower($l['revenda'] . ' ' . $l['cliente_codigo'] . ' ' . $l['nome'] . ' ' . $l['razao_social'] . ' ' . $l['cidade'])) ?>"
                         data-setor="<?= e((string) $l['setor_codigo']) ?>"
                         data-pendente="<?= $l['decisao'] === null ? '1' : '0' ?>"
                         data-decisao="<?= e($l['decisao'] ?? 'pendente') ?>"

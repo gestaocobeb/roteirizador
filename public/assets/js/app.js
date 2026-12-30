@@ -456,6 +456,18 @@ document.addEventListener('DOMContentLoaded', () => {
         return new Promise((resolver) => canvas.toBlob(resolver, 'image/png'));
     }
 
+    // Exportar CSV da Crítica: com algum filtro ativo, envia só as linhas visíveis.
+    const formExportar = document.getElementById('formExportarCritica');
+    if (formExportar && tabela) {
+        formExportar.addEventListener('submit', () => {
+            const linhas = [...tabela.querySelectorAll('tbody tr')];
+            const visiveis = linhas.filter((l) => !l.classList.contains('d-none'));
+            formExportar.elements.clientes.value = visiveis.length === linhas.length
+                ? ''
+                : (visiveis.length ? visiveis.map((l) => l.dataset.chave).join(',') : '-');
+        });
+    }
+
     function atualizarContadores() {
         if (!tabela) {
             return;

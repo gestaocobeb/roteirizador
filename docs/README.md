@@ -94,6 +94,7 @@ O usuário do Comercial é vinculado a **uma ou mais Mesas** (tabela `usuarios_m
 | Já comprou? | Quantidade de linhas do cliente no 03.02.37 |
 | Mesa | "Cód. gerente vendas" do Cora (Crítica) / Mesa do setor (Prioridade) |
 | Mapa Sinergia | PDVs, HL e valor por cidade, calculados a partir da Crítica |
+| Exportar CSV | Botão "Exportar CSV" nos filtros da Crítica: baixa as linhas exibidas (respeita todos os filtros da tela; sem filtro, todas) com revenda, cliente, cidade, setor, dia de visita, indicadores, idade, valor, HL, decisão e observação. Arquivo ";" em UTF-8, abre direto no Excel. Comercial só exporta a própria Sala |
 
 Limites padrão da Prioridade: 5 clientes e 15 HL por setor nas Mesas 52 e 53; 5 clientes e 19 HL na Mesa 54.
 

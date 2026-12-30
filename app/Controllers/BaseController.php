@@ -381,4 +381,36 @@ abstract class BaseController extends Controller
 
         $this->voltar($retorno, 'danger', $mensagem);
     }
+
+    /** Texto iniciado por = + - @ seria interpretado como fórmula pelo Excel. */
+    protected static function celula($valor): string
+    {
+        return preg_match('/^[=+\-@]/', (string) $valor) ? "'" . $valor : (string) $valor;
+    }
+
+    protected static function numeroExcel($valor): string
+    {
+        return number_format((float) $valor, 2, ',', '');
+    }
+
+    /**
+     * Envia as linhas como CSV para Excel (";" e UTF-8 com BOM).
+     */
+    protected function baixarCsv(array $linhas, string $arquivo): void
+    {
+        $saida = fopen('php://temp', 'r+');
+        fwrite($saida, "\xEF\xBB\xBF");
+        foreach ($linhas as $linha) {
+            fputcsv($saida, $linha, ';', '"', '');
+        }
+        rewind($saida);
+        $csv = stream_get_contents($saida);
+        fclose($saida);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $arquivo . '"');
+        header('Content-Length: ' . strlen($csv));
+        echo $csv;
+        exit;
+    }
 }
